@@ -1,0 +1,127 @@
+package com.speedyzyzz.auralis
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlin.math.max
+import kotlin.math.min
+
+data class AudioUiState(
+    val isEnabled: Boolean = false,
+    val activePresetId: String = "earpods",
+    val activePresetIds: Set<String> = setOf("earpods"),
+    val boostPercent: Float = 75f,
+    val bassPercent: Float = 45f,
+    val spatialPercent: Float = 20f,
+    val bandsDb: List<Float> = SoundPresets.byId("earpods").bandsDb,
+    val limiterEnabled: Boolean = true,
+    val limiterThresholdDb: Float = -1.2f,
+    val autoWiredProfile: Boolean = true,
+    val outputDeviceLabel: String = "PHONE SPEAKER",
+    val isWiredConnected: Boolean = false,
+    val isRamping: Boolean = false
+)
+
+object AudioStateStore {
+    private const val PREFS_NAME = "auralis_prefs"
+    private val _state = MutableStateFlow(AudioUiState())
+    val state: StateFlow<AudioUiState> = _state.asStateFlow()
+
+    private var initialized = false
+
+    fun init(context: Context) {
+        if (initialized) return
+        initialized = true
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val presetId = prefs.getString("preset_id", "earpods") ?: "earpods"
+        val presetIdsStr = prefs.getString("preset_ids", presetId) ?: presetId
+        val presetIds = presetIdsStr.split(",").filter { it.isNotBlank() }.toSet().ifEmpty { setOf("earpods") }
+        val defaultPreset = SoundPresets.byId(presetId)
+        val bandsStr = prefs.getString("bands_db", null)
+        val bands = bandsStr?.split(",")?.mapNotNull { it.toFloatOrNull() }
+            ?.takeIf { it.size == 10 } ?: defaultPreset.bandsDb
+
+        _state.value = AudioUiState(
+            isEnabled = prefs.getBoolean("enabled", false),
+            activePresetId = presetId,
+            activePresetIds = presetIds,
+            boostPercent = prefs.getFloat("boost", defaultPreset.boostPercent),
+            bassPercent = prefs.getFloat("bass", defaultPreset.bassPercent),
+            spatialPercent = prefs.getFloat("spatial", defaultPreset.spatialPercent),
+            bandsDb = bands,
+            limiterEnabled = prefs.getBoolean("limiter", true),
+            limiterThresholdDb = prefs.getFloat("limiter_db", defaultPreset.limiterThresholdDb),
+            autoWiredProfile = prefs.getBoolean("auto_wired", true)
+        )
+    }
+
+    /**
+     * Toggle a preset inside the active mix (supports combining 2+ modes smoothly).
+     */
+    fun togglePresetInMix(context: Context, presetId: String) {
+        update(context) { cur ->
+            val nextSet = cur.activePresetIds.toMutableSet()
+            if (presetId == "flat") {
+                nextSet.clear()
+                nextSet.add("flat")
+            } else {
+                nextSet.remove("flat")
+                if (nextSet.contains(presetId)) {
+                    if (nextSet.size > 1) nextSet.remove(presetId)
+                } else {
+                    nextSet.add(presetId)
+                }
+            }
+            val presets = nextSet.mapNotNull { id -> SoundPresets.ALL.find { it.id == id } }
+                .ifEmpty { listOf(SoundPresets.byId("earpods")) }
+
+            // Blend EQ bands (smart sum/average clamped to -12..+12 dB so complementary modes stack cleanly)
+            val blendedBands = List(10) { bandIdx ->
+                val vals = presets.map { it.bandsDb[bandIdx] }
+                val avg = vals.average().toFloat()
+                val peak = if (avg >= 0f) vals.maxOrNull() ?: 0f else vals.minOrNull() ?: 0f
+                ((avg * 0.55f) + (peak * 0.45f)).coerceIn(-12f, 12f)
+            }
+
+            // Preserve highest boost/bass/spatial from any selected mode in the mix
+            val blendedBoost = presets.maxOf { it.boostPercent }.coerceIn(0f, 200f)
+            val blendedBass = presets.maxOf { it.bassPercent }.coerceIn(0f, 100f)
+            val blendedSpatial = presets.maxOf { it.spatialPercent }.coerceIn(0f, 100f)
+            val safestLimiter = presets.minOf { it.limiterThresholdDb }
+
+            cur.copy(
+                isEnabled = true,
+                activePresetId = if (presets.size == 1) presets.first().id else "mix",
+                activePresetIds = presets.map { it.id }.toSet(),
+                boostPercent = blendedBoost,
+                bassPercent = blendedBass,
+                spatialPercent = blendedSpatial,
+                bandsDb = blendedBands,
+                limiterThresholdDb = safestLimiter
+            )
+        }
+    }
+
+    fun update(context: Context, transform: (AudioUiState) -> AudioUiState) {
+        _state.update(transform)
+        val cur = _state.value
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putBoolean("enabled", cur.isEnabled)
+            .putString("preset_id", cur.activePresetId)
+            .putString("preset_ids", cur.activePresetIds.joinToString(","))
+            .putFloat("boost", cur.boostPercent)
+            .putFloat("bass", cur.bassPercent)
+            .putFloat("spatial", cur.spatialPercent)
+            .putString("bands_db", cur.bandsDb.joinToString(","))
+            .putBoolean("limiter", cur.limiterEnabled)
+            .putFloat("limiter_db", cur.limiterThresholdDb)
+            .putBoolean("auto_wired", cur.autoWiredProfile)
+            .apply()
+    }
+
+    fun updateTransient(transform: (AudioUiState) -> AudioUiState) {
+        _state.update(transform)
+    }
+}
