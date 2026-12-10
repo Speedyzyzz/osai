@@ -8,8 +8,8 @@
 
     <application
         android:allowBackup="true"
-        android:icon="@drawable/ic_launcher_auralis"
-        android:roundIcon="@drawable/ic_launcher_auralis"
+        android:icon="@mipmap/ic_launcher_auralis"
+        android:roundIcon="@mipmap/ic_launcher_auralis"
         android:label="Osai"
         android:supportsRtl="true"
         android:theme="@style/Theme.Auralis">
