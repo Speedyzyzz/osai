@@ -34,12 +34,12 @@ object SoundPresets {
             id = "earpods",
             category = PresetCategory.CLARITY,
             name = "EARPODS TUNE",
-            subtitle = "High clean gain, warm bass & crisp vocals for wired or wireless earbuds",
-            boostPercent = 75f,
-            bassPercent = 45f,
-            spatialPercent = 20f,
-            bandsDb = listOf(3.5f, 4.0f, 2.5f, 0.5f, 0.0f, 1.0f, 2.5f, 3.5f, 3.0f, 2.0f),
-            limiterThresholdDb = -1.2f
+            subtitle = "High-output USB-C DAC boost, warm punch & crisp vocals with zero volume drop",
+            boostPercent = 125f,
+            bassPercent = 55f,
+            spatialPercent = 0f,
+            bandsDb = listOf(3.5f, 4.0f, 2.5f, 0.5f, 0.5f, 1.5f, 3.0f, 4.0f, 3.5f, 2.5f),
+            limiterThresholdDb = -0.1f
         ),
         SoundPreset(
             id = "crystal_clear",
@@ -134,26 +134,37 @@ object SoundPresets {
 
         // ACTIVITY & ENVIRONMENT
         SoundPreset(
+            id = "gym_earpods_max",
+            category = PresetCategory.ACTIVITY,
+            name = "GYM EARPODS MAX",
+            subtitle = "Maximum un-choked loudness & hard bass engineered for wired earphones in loud gyms",
+            boostPercent = 170f,
+            bassPercent = 85f,
+            spatialPercent = 0f,
+            bandsDb = listOf(5.0f, 5.5f, 3.5f, 1.0f, 0.5f, 2.0f, 3.5f, 5.0f, 5.5f, 4.5f),
+            limiterThresholdDb = -0.1f
+        ),
+        SoundPreset(
             id = "gym",
             category = PresetCategory.ACTIVITY,
             name = "GYM / WORKOUT",
             subtitle = "High-energy V-shape punch with strong bass and bright highs",
-            boostPercent = 85f,
+            boostPercent = 145f,
             bassPercent = 80f,
-            spatialPercent = 30f,
-            bandsDb = listOf(6.5f, 6.0f, 4.0f, 1.0f, -1.0f, 0.5f, 2.5f, 4.5f, 5.5f, 4.5f),
-            limiterThresholdDb = -1.8f
+            spatialPercent = 0f,
+            bandsDb = listOf(4.5f, 4.5f, 3.0f, 1.0f, 0.0f, 1.5f, 3.0f, 4.5f, 5.5f, 4.5f),
+            limiterThresholdDb = -0.1f
         ),
         SoundPreset(
             id = "car_audio",
             category = PresetCategory.ACTIVITY,
             name = "CAR AUDIO",
             subtitle = "High gain and tight mid-bass engineered to cut through road noise",
-            boostPercent = 80f,
+            boostPercent = 135f,
             bassPercent = 70f,
-            spatialPercent = 40f,
-            bandsDb = listOf(5.0f, 5.5f, 3.0f, -1.0f, 0.5f, 2.0f, 3.5f, 4.0f, 4.5f, 3.5f),
-            limiterThresholdDb = -1.5f
+            spatialPercent = 25f,
+            bandsDb = listOf(5.0f, 5.5f, 3.0f, -0.5f, 1.0f, 2.5f, 3.5f, 4.0f, 4.5f, 3.5f),
+            limiterThresholdDb = -0.1f
         ),
 
         // MUSIC GENRES

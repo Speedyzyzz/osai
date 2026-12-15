@@ -1,9 +1,16 @@
 package com.speedyzyzz.auralis
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -111,6 +118,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+@SuppressLint("BatteryLife")
 @Composable
 fun AuralisEditorialExperience() {
     val context = LocalContext.current
@@ -144,8 +152,12 @@ fun AuralisEditorialExperience() {
         else -> activeMixNames.joinToString(" + ")
     }
 
-    val gainDb = (state.boostPercent / 200f) * 18.0f
+    val gainDb = (state.boostPercent / 200f) * 36.0f
     val showStickyBar = scrollState.value > 220
+    val powerManager = remember { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
+    var pocketGuardActive by remember {
+        mutableStateOf(powerManager.isIgnoringBatteryOptimizations(context.packageName))
+    }
 
     Box(
         modifier = Modifier
@@ -963,6 +975,25 @@ fun AuralisEditorialExperience() {
                     ) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         AudioStateStore.update(context) { it.copy(autoWiredProfile = !it.autoWiredProfile) }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    DarkEditorialToggle(
+                        title = "POCKET GYM GUARD (NO SLEEP)",
+                        subtitle = "Prevents phone battery saver from freezing Osai when your screen turns off in your pocket.",
+                        checked = pocketGuardActive
+                    ) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        pocketGuardActive = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+                        if (!pocketGuardActive) {
+                            try {
+                                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                    data = Uri.parse("package:${context.packageName}")
+                                }
+                                context.startActivity(intent)
+                            } catch (_: Exception) {}
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(28.dp))

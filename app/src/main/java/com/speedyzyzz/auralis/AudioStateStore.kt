@@ -35,6 +35,20 @@ object AudioStateStore {
         if (initialized) return
         initialized = true
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("v110_gym_migrated", false)) {
+            val ep = SoundPresets.byId("earpods")
+            prefs.edit()
+                .putBoolean("v110_gym_migrated", true)
+                .putBoolean("enabled", true)
+                .putString("preset_id", ep.id)
+                .putString("preset_ids", ep.id)
+                .putFloat("boost", ep.boostPercent)
+                .putFloat("bass", ep.bassPercent)
+                .putFloat("spatial", ep.spatialPercent)
+                .putString("bands_db", ep.bandsDb.joinToString(","))
+                .putFloat("limiter_db", ep.limiterThresholdDb)
+                .apply()
+        }
         val presetId = prefs.getString("preset_id", "earpods") ?: "earpods"
         val presetIdsStr = prefs.getString("preset_ids", presetId) ?: presetId
         val presetIds = presetIdsStr.split(",").filter { it.isNotBlank() }.toSet().ifEmpty { setOf("earpods") }
