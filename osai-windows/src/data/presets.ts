@@ -91,6 +91,15 @@ export const SOUND_PRESETS: SoundPreset[] = [
     bandsDb: [-1.5, -1.0, 0.0, 0.0, 0.5, 1.5, 3.5, 5.5, 7.5, 8.0],
   },
   {
+    id: "shower",
+    category: "clarity",
+    name: "SHOWER",
+    subtitle: "Cuts bathroom tile boominess & lifts vocals cleanly through running shower water",
+    bassPercent: 30,
+    spatialPercent: 0,
+    bandsDb: [-5.0, 3.5, -3.5, -3.0, 1.5, 4.5, 5.5, 5.0, 2.0, -1.5],
+  },
+  {
     id: "deep_bass",
     category: "bass",
     name: "DEEP BASS",

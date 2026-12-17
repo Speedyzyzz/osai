@@ -34,7 +34,8 @@ async function syncBackend(payload: {
 export default function App() {
   const [enabled, setEnabled] = useState(false);
   const [activeIds, setActiveIds] = useState<string[]>(["cinema_imax"]);
-  const [category, setCategory] = useState<PresetCategory>("movies");
+  const [category, setCategory] = useState<PresetCategory | "faq">("movies");
+  const [expandedFaqId, setExpandedFaqId] = useState<string | null>("overhead");
   const [boostPercent, setBoostPercent] = useState(0); // Safe 0% default — never blasts headphones!
   const [bassPercent, setBassPercent] = useState(65);
   const [spatialPercent, setSpatialPercent] = useState(75);
@@ -361,7 +362,7 @@ export default function App() {
               )}
             </div>
 
-            {/* 4 Category Tabs */}
+            {/* 4 Category Tabs + FAQ Guide Tab */}
             <div className="mt-4 flex flex-wrap gap-2">
               {CATEGORIES.map((cat) => {
                 const selected = category === cat.id;
@@ -391,9 +392,90 @@ export default function App() {
                   </button>
                 );
               })}
+              <button
+                onClick={() => setCategory("faq")}
+                className={cn(
+                  "flex items-center gap-2 rounded-full px-4 py-2 text-[11px] font-semibold tracking-wider transition",
+                  category === "faq"
+                    ? "bg-[#ef4444] text-white"
+                    : "border border-white/10 bg-white/5 text-[#F1F0EE] hover:bg-white/10",
+                )}
+              >
+                <span className="font-mono text-[10px]">05</span>
+                FAQ & GUIDE
+              </button>
             </div>
 
-            {/* 2-Column Mode Cards Grid */}
+            {category === "faq" ? (
+              <div className="mt-4 flex-1 space-y-2.5 overflow-y-auto pr-1">
+                {[
+                  {
+                    id: "overhead",
+                    tag: "01 · OVERHEAD",
+                    q: "How do I sound best with Over-Ear / Overhead Headphones?",
+                    a: "Over-ear headphones already have large drivers. Mix CRYSTAL CLEAR + 3D THEATER SURROUND for music or CINEMA IMAX for movies. Keep Manual Gain gentle (0–40%) and Bass 40–65% so low-end stays tight, with Clear Sound Guard ON.",
+                  },
+                  {
+                    id: "wired",
+                    tag: "02 · WIRED EARPHONES",
+                    q: "How do I sound best with Wired Earphones (Apple USB-C EarPods / IEMs)?",
+                    a: "Use EARPODS TUNE solo for daily listening, or mix EARPODS TUNE + DEEP BASS for gym/commute. Raise Manual Gain smoothly to 50–100% until full, and keep Clear Sound Guard ON so highs never get sharp.",
+                  },
+                  {
+                    id: "mixes",
+                    tag: "03 · BEST MIXES",
+                    q: "Which Mode Mixes sound best (and what should I avoid)?",
+                    a: "Stick to 2–3 complementary modes: Movies = CINEMA IMAX + DIALOGUE BOOST; Wired Earbuds = EARPODS TUNE + DEEP BASS; Overhead = CRYSTAL CLEAR + 3D THEATER SURROUND; Bathroom = SHOWER solo (3D 0%). Avoid stacking 5+ opposite modes — opposite EQ curves average out and flatten the sound.",
+                  },
+                  {
+                    id: "shower",
+                    tag: "04 · BATHROOM / SPEAKER",
+                    q: "Why use SHOWER mode in the bathroom?",
+                    a: "Tiled bathrooms amplify muddy 125–250 Hz reflections while running water masks 1K–4K Hz vocals. SHOWER cuts tile boominess, rolls off 31 Hz so small speakers don't rattle, lifts vocals cleanly through water, and turns 3D off.",
+                  },
+                  {
+                    id: "guard",
+                    tag: "05 · SAFETY & VOLUME",
+                    q: "What is Clear Sound Guard & why doesn't volume jump?",
+                    a: "Clear Sound Guard watches loud peaks in real time so audio never crackles or distorts. Switching or mixing modes never touches your Manual Gain slider so your headphones never get a sudden loud spike.",
+                  },
+                ].map((item) => {
+                  const open = expandedFaqId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setExpandedFaqId(open ? null : item.id)}
+                      className={cn(
+                        "w-full rounded-[18px] border p-4 text-left transition",
+                        open
+                          ? "border-[#ef4444]/60 bg-white/10"
+                          : "border-white/10 bg-white/[0.04] hover:border-white/25",
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <span className="font-mono text-[10px] font-semibold tracking-wider text-[#ef4444]">
+                            {item.tag}
+                          </span>
+                          <p className="mt-0.5 text-sm font-semibold text-[#F1F0EE]">
+                            {item.q}
+                          </p>
+                        </div>
+                        <span className="font-mono text-lg text-[#ef4444]">
+                          {open ? "−" : "+"}
+                        </span>
+                      </div>
+                      {open && (
+                        <p className="mt-2.5 text-xs leading-relaxed text-[#d4d1cc]">
+                          {item.a}
+                        </p>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+            /* 2-Column Mode Cards Grid */
             <div className="mt-4 grid flex-1 grid-cols-2 gap-2.5 overflow-y-auto pr-1">
               {SOUND_PRESETS.filter((p) => p.category === category).map((preset) => {
                 const isActive = activeIds.includes(preset.id);
@@ -429,6 +511,7 @@ export default function App() {
                 );
               })}
             </div>
+            )}
           </div>
 
           {/* 10-Band Studio EQ Card */}

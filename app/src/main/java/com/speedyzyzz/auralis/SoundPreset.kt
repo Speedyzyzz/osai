@@ -166,6 +166,17 @@ object SoundPresets {
             bandsDb = listOf(5.0f, 5.5f, 3.0f, -0.5f, 1.0f, 2.5f, 3.5f, 4.0f, 4.5f, 3.5f),
             limiterThresholdDb = -0.1f
         ),
+        SoundPreset(
+            id = "shower",
+            category = PresetCategory.ACTIVITY,
+            name = "SHOWER",
+            subtitle = "Cuts bathroom tile boominess & lifts vocals cleanly through running shower water",
+            boostPercent = 110f,
+            bassPercent = 30f,
+            spatialPercent = 0f,
+            bandsDb = listOf(-5.0f, 3.5f, -3.5f, -3.0f, 1.5f, 4.5f, 5.5f, 5.0f, 2.0f, -1.5f),
+            limiterThresholdDb = -0.5f
+        ),
 
         // MUSIC GENRES
         SoundPreset(

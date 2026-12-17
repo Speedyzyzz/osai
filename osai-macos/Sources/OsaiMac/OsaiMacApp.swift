@@ -1,27 +1,89 @@
 import AppKit
 import SwiftUI
 
-enum OsaiColor {
-    static let pitchBlack = Color(red: 0, green: 0, blue: 0)
-    static let obsidian = Color(red: 0.055, green: 0.055, blue: 0.063)
-    static let obsidianCard = Color(red: 0.086, green: 0.086, blue: 0.098)
-    static let warmBone = Color(red: 0.945, green: 0.941, blue: 0.933)
-    static let vinylCrimson = Color(red: 0.898, green: 0.145, blue: 0.129)
-    static let emberGlow = Color(red: 1.0, green: 0.353, blue: 0.122)
-    static let inkLight = Color(red: 0.945, green: 0.941, blue: 0.933)
-    static let inkDark = Color.black
-    static let mutedGrey = Color(red: 0.690, green: 0.682, blue: 0.675)
-    static let darkGrey = Color(red: 0.247, green: 0.239, blue: 0.235)
-    static let hairlineDark = Color.white.opacity(0.22)
-    static let hairlineLight = Color.black.opacity(0.12)
+/// Monumental Editorial Palette (inspired by monument.tv × Auralis crimson grain)
+enum MonumentColor {
+    static let pitchBlack = Color(red: 0.027, green: 0.027, blue: 0.027)       // #070707
+    static let oxblood = Color(red: 0.322, green: 0.008, blue: 0.008)          // #520202
+    static let crimsonRail = Color(red: 0.620, green: 0.043, blue: 0.063)      // #9E0B10
+    static let vermilion = Color(red: 0.902, green: 0.231, blue: 0.141)        // #E63B24
+    static let cream = Color(red: 0.918, green: 0.882, blue: 0.808)            // #EAE1CE
+    static let muted = Color(red: 0.560, green: 0.530, blue: 0.490)            // #8F877D
+    static let contourLine = Color.white.opacity(0.065)
+    static let hairline = Color(red: 0.918, green: 0.882, blue: 0.808).opacity(0.18)
+}
+
+enum MonumentSection: String, CaseIterable, Identifiable {
+    case modes = "MODES"
+    case gain = "GAIN & DSP"
+    case eq = "STUDIO EQ"
+    case guardAudio = "SOUND GUARD"
+    case faq = "FAQ"
+
+    var id: String { rawValue }
+}
+
+struct OsaiFaqItem: Identifiable {
+    let id: String
+    let tag: String
+    let question: String
+    let answer: String
+    let quickMixLabel: String?
+    let quickMixIds: [String]?
+}
+
+enum OsaiFaqs {
+    static let all: [OsaiFaqItem] = [
+        OsaiFaqItem(
+            id: "overhead",
+            tag: "01 · OVERHEAD",
+            question: "How do I sound best with Over-Ear / Overhead Headphones?",
+            answer: "Over-ear headphones already have large drivers and a natural soundstage. Start with CRYSTAL CLEAR + 3D THEATER SURROUND for music or CINEMA IMAX for movies. Keep Manual Gain gentle (0–40%) and Bass around 40–65% so the low-end stays tight instead of boomy, and leave Clear Sound Guard ON.",
+            quickMixLabel: "TRY OVERHEAD MIX",
+            quickMixIds: ["crystal_clear", "theater_3d"]
+        ),
+        OsaiFaqItem(
+            id: "wired",
+            tag: "02 · WIRED EARPHONES",
+            question: "How do I sound best with Wired Earphones (Apple USB-C EarPods / IEMs)?",
+            answer: "Wired earbuds — especially Apple USB-C EarPods — often have quiet DAC output and leak sub-bass. Use EARPODS TUNE solo for everyday listening, or mix EARPODS TUNE + DEEP BASS for gym and commute. Raise Manual Gain smoothly to 50–100% until it feels full, and keep Clear Sound Guard ON so highs never get sharp.",
+            quickMixLabel: "TRY EARPODS + BASS",
+            quickMixIds: ["earpods", "deep_bass"]
+        ),
+        OsaiFaqItem(
+            id: "mixes",
+            tag: "03 · BEST MIXES",
+            question: "Which Mode Mixes sound best (and what should I avoid)?",
+            answer: "The sweet spot is 2–3 complementary modes:\n• Movies & Series: CINEMA IMAX + DIALOGUE BOOST (deep theater bass + crisp voices)\n• Late Night Viewing: LATE NIGHT MOVIE + DIALOGUE BOOST\n• Wired Earbuds / Gym: EARPODS TUNE + DEEP BASS\n• Overhead Headphones: CRYSTAL CLEAR + 3D THEATER SURROUND\n• Avoid stacking 5+ opposite modes (like SUB-BASS MAX + LO-FI WARM + TREBLE BOOST) — opposite curves average each other out and flatten the sound.",
+            quickMixLabel: "TRY MOVIE MIX",
+            quickMixIds: ["cinema_imax", "dialogue_boost"]
+        ),
+        OsaiFaqItem(
+            id: "shower",
+            tag: "04 · BATHROOM / SPEAKER",
+            question: "Best setup for listening on speakers in the Shower / Bathroom?",
+            answer: "Tiled bathrooms amplify muddy 125–250 Hz reflections while running water masks 1K–4K Hz vocals. Use SHOWER mode solo: it cuts tile boominess, rolls off 31 Hz so small speakers don't rattle, lifts vocals cleanly through running water, and sets 3D Surround to 0% so the room doesn't sound hollow.",
+            quickMixLabel: "TRY SHOWER MODE",
+            quickMixIds: ["shower"]
+        ),
+        OsaiFaqItem(
+            id: "guard",
+            tag: "05 · SAFETY & VOLUME",
+            question: "What is Clear Sound Guard & why doesn't volume jump when I switch modes?",
+            answer: "Clear Sound Guard watches every loud peak in real time so your music and movies stay loud, warm, and crisp without crackling or distortion. Switching or mixing modes NEVER touches your Manual Gain slider — so you can explore any mode on headphones without a sudden loud spike or headache.",
+            quickMixLabel: nil,
+            quickMixIds: nil
+        )
+    ]
 }
 
 @MainActor
 final class OsaiViewModel: ObservableObject {
     @Published var isEnabled: Bool = false
+    @Published var activeSection: MonumentSection = .modes
     @Published var activePresetIds: Set<String> = ["cinema_imax"]
     @Published var selectedCategory: PresetCategory = .movies
-    @Published var boostPercent: Double = 0
+    @Published var boostPercent: Double = 0 // Volume-safe 0% default!
     @Published var bassPercent: Double = 45
     @Published var spatialPercent: Double = 40
     @Published var bandsDb: [Double] = SoundPresets.byId("cinema_imax").bandsDb
@@ -29,6 +91,7 @@ final class OsaiViewModel: ObservableObject {
     @Published var limiterCeilingDb: Double = -1.5
     @Published var outputDeviceName: String = "MAC AUDIO"
     @Published var statusError: String? = nil
+    @Published var expandedFaqId: String? = "overhead"
 
     private var engine: Any?
 
@@ -54,10 +117,25 @@ final class OsaiViewModel: ObservableObject {
         }
     }
 
+    var activePresets: [SoundPreset] {
+        SoundPresets.all.filter { activePresetIds.contains($0.id) }
+    }
+
     var activeMixLabel: String {
-        let names = SoundPresets.all.filter { activePresetIds.contains($0.id) }.map(\.name)
+        let names = activePresets.map(\.name)
         if names.isEmpty { return "CUSTOM CURVE" }
         return names.joined(separator: " + ")
+    }
+
+    var activeSubtitle: String {
+        let presets = SoundPresets.all.filter { activePresetIds.contains($0.id) }
+        if presets.isEmpty {
+            return "Custom 10-band studio frequency curve sculpted to your ears."
+        }
+        if presets.count == 1 {
+            return presets[0].subtitle
+        }
+        return "Blending \(presets.count) sound profiles seamlessly — your headphone volume stays locked."
     }
 
     var gainDb: Double {
@@ -89,11 +167,7 @@ final class OsaiViewModel: ObservableObject {
 
     func setBoostManual(_ value: Double) {
         boostPercent = value
-        if !isEnabled && value > 0 {
-            setEnabled(true)
-        } else {
-            syncDSP()
-        }
+        if !isEnabled && value > 0 { setEnabled(true) } else { syncDSP() }
     }
 
     func setBassManual(_ value: Double) {
@@ -125,7 +199,6 @@ final class OsaiViewModel: ObservableObject {
         let presets = nextSet.map { SoundPresets.byId($0) }
         guard !presets.isEmpty else { return }
 
-        // Smart blend of EQ bands
         bandsDb = (0..<10).map { i in
             let vals = presets.map { $0.bandsDb[i] }
             let avg = vals.reduce(0, +) / Double(vals.count)
@@ -133,7 +206,7 @@ final class OsaiViewModel: ObservableObject {
             return max(-12, min(12, avg * 0.55 + peak * 0.45))
         }
 
-        // VOLUME-SAFE: changing or mixing modes NEVER increases boostPercent!
+        // VOLUME-SAFE: changing/mixing modes NEVER jumps boostPercent!
         if presetId == "flat" {
             boostPercent = 0
         }
@@ -142,6 +215,30 @@ final class OsaiViewModel: ObservableObject {
         limiterCeilingDb = presets.map(\.limiterCeilingDb).min() ?? -1.5
 
         if !isEnabled && presetId != "flat" {
+            setEnabled(true)
+        } else {
+            syncDSP()
+        }
+    }
+
+    func applyQuickMix(_ ids: [String]) {
+        let nextSet = Set(ids)
+        guard !nextSet.isEmpty else { return }
+        activePresetIds = nextSet
+        let presets = nextSet.map { SoundPresets.byId($0) }
+
+        bandsDb = (0..<10).map { i in
+            let vals = presets.map { $0.bandsDb[i] }
+            let avg = vals.reduce(0, +) / Double(vals.count)
+            let peak = avg >= 0 ? (vals.max() ?? 0) : (vals.min() ?? 0)
+            return max(-12, min(12, avg * 0.55 + peak * 0.45))
+        }
+        // VOLUME-SAFE: never jump boostPercent
+        bassPercent = presets.map(\.bassPercent).max() ?? 0
+        spatialPercent = presets.map(\.spatialPercent).max() ?? 0
+        limiterCeilingDb = presets.map(\.limiterCeilingDb).min() ?? -1.5
+
+        if !isEnabled {
             setEnabled(true)
         } else {
             syncDSP()
@@ -181,15 +278,15 @@ struct OsaiMacApp: App {
 
     var body: some Scene {
         WindowGroup("OSAI") {
-            OsaiDesktopStudioView(vm: vm)
-                .frame(minWidth: 960, idealWidth: 1120, minHeight: 680, idealHeight: 740)
+            MonumentOsaiView(vm: vm)
+                .frame(minWidth: 980, idealWidth: 1160, minHeight: 660, idealHeight: 740)
                 .preferredColorScheme(.dark)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     vm.shutdown()
                 }
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1120, height: 740)
+        .defaultSize(width: 1160, height: 740)
 
         MenuBarExtra {
             VStack(alignment: .leading, spacing: 8) {
@@ -199,12 +296,13 @@ struct OsaiMacApp: App {
                 Text(vm.activeMixLabel)
                     .font(.system(size: 12, weight: .semibold))
                 Divider()
-                Button(vm.isEnabled ? "Pause Boost (Active +\(Int(vm.boostPercent))%)" : "Enable Boost") {
+                Button(vm.isEnabled ? "Pause Osai (Active)" : "Enable Osai") {
                     vm.togglePower()
                 }
                 Button("Cinema IMAX") { vm.togglePresetInMix("cinema_imax") }
                 Button("Dialogue Boost") { vm.togglePresetInMix("dialogue_boost") }
                 Button("Late Night Movie") { vm.togglePresetInMix("late_night_movie") }
+                Button("Shower") { vm.togglePresetInMix("shower") }
                 Divider()
                 Button("Open Osai Studio") {
                     NSApp.activate(ignoringOtherApps: true)
@@ -225,459 +323,717 @@ struct OsaiMacApp: App {
     }
 }
 
-struct OsaiDesktopStudioView: View {
+/// Angled topographic chevron contour lines from monument.tv
+struct MonumentContourLines: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let cols = 22
+            let spacing = size.width / CGFloat(cols)
+            for i in -2...(cols + 2) {
+                let baseX = CGFloat(i) * spacing
+                var path = Path()
+                path.move(to: CGPoint(x: baseX - 24, y: 0))
+                path.addLine(to: CGPoint(x: baseX + 26, y: size.height * 0.44))
+                path.addLine(to: CGPoint(x: baseX - 18, y: size.height * 0.78))
+                path.addLine(to: CGPoint(x: baseX + 14, y: size.height))
+                ctx.stroke(path, with: .color(MonumentColor.contourLine), lineWidth: 1)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+struct MonumentOsaiView: View {
     @ObservedObject var vm: OsaiViewModel
 
     var body: some View {
         ZStack {
-            // Full-bleed Auralis crimson ambient noise + grain background (zero pics!)
-            AuralisAmbientMacBackground()
+            // 1. Live Native Metal GPU Auralis Shader (snoise + crimson light + film grain)
+            AuralisMetalBackground(speed: 0.3, grain: 0.6)
                 .ignoresSafeArea()
 
-            HStack(spacing: 16) {
-            // =========================================================================
-            // LEFT SIDEBAR (360pt): AURALIS TYPOGRAPHIC HERO + MASTER GAIN + SOUND GUARD
-            // =========================================================================
-            VStack(spacing: 14) {
-                // 1. PURE TYPOGRAPHIC HERO CARD (ZERO PICS, GLASS OVER AURALIS SHADER)
+            // 2. Subtle Monument Angled Contour Lines
+            MonumentContourLines()
+                .ignoresSafeArea()
+
+            // 3. MONUMENTAL EDITORIAL SHELL: MAIN STAGE + SUBTLE RIGHT VERTICAL META
+            HStack(spacing: 0) {
+                // =====================================================================
+                // MAIN EDITORIAL STAGE (MONUMENTAL TYPOGRAPHY + INTERACTIVE STUDIO)
+                // =====================================================================
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 4) {
+                    // TOP EDITORIAL HEADER SPLIT (Monument Frame 1 Composition)
+                    HStack(alignment: .top, spacing: 32) {
+                        // Left: Giant Stacked Monumental Wordmark + Live Status
+                        VStack(alignment: .leading, spacing: 6) {
                             Text("OSAI")
-                                .font(.system(size: 38, weight: .semibold))
-                                .tracking(-1.8)
-                                .foregroundColor(OsaiColor.inkLight)
-                            Text(vm.outputDeviceName)
-                                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                .foregroundColor(OsaiColor.mutedGrey)
+                                .font(.system(size: 92, weight: .black))
+                                .tracking(-4.5)
+                                .foregroundColor(MonumentColor.cream)
                                 .lineLimit(1)
-                        }
-                        Spacer()
-                        Button(action: { vm.togglePower() }) {
-                            HStack(spacing: 6) {
-                                Text(vm.isEnabled ? "ACTIVE" : "STANDBY")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                Text(vm.isEnabled ? "●" : "○")
-                                    .font(.system(size: 11))
+                                .padding(.top, -10)
+
+                            HStack(spacing: 14) {
+                                Button(action: { vm.togglePower() }) {
+                                    HStack(spacing: 8) {
+                                        Circle()
+                                            .fill(vm.isEnabled ? MonumentColor.vermilion : MonumentColor.muted)
+                                            .frame(width: 8, height: 8)
+                                        Text(vm.isEnabled ? "AUDIO ENGINE ACTIVE" : "ENGINE STANDBY — CLICK TO ENABLE")
+                                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                            .tracking(1.0)
+                                            .foregroundColor(vm.isEnabled ? MonumentColor.cream : MonumentColor.muted)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+
+                                Text("·")
+                                    .foregroundColor(MonumentColor.muted)
+
+                                Text("GAIN +\(Int(vm.boostPercent))% (\(String(format: "+%.1f", vm.gainDb)) dB)")
+                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                    .foregroundColor(MonumentColor.vermilion)
                             }
-                            .foregroundColor(vm.isEnabled ? .white : OsaiColor.inkLight)
+                        }
+
+                        Spacer()
+
+                        // Right: Monument Explore Navigation Columns (Exact Frame 1 Layout!)
+                        HStack(alignment: .top, spacing: 44) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Explore")
+                                    .font(.system(size: 11, weight: .regular))
+                                    .foregroundColor(MonumentColor.muted)
+                                    .padding(.bottom, 4)
+
+                                ForEach(MonumentSection.allCases) { sec in
+                                    let isSelected = vm.activeSection == sec
+                                    Button {
+                                        withAnimation(.easeInOut(duration: 0.18)) {
+                                            vm.activeSection = sec
+                                        }
+                                    } label: {
+                                        Text(sec.rawValue)
+                                            .font(.system(size: 20, weight: .black))
+                                            .tracking(-0.6)
+                                            .foregroundColor(isSelected ? MonumentColor.cream : MonumentColor.muted.opacity(0.65))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Categories")
+                                    .font(.system(size: 11, weight: .regular))
+                                    .foregroundColor(MonumentColor.muted)
+                                    .padding(.bottom, 4)
+
+                                ForEach(PresetCategory.allCases) { cat in
+                                    let isSelected = vm.selectedCategory == cat && vm.activeSection == .modes
+                                    let activeCount = SoundPresets.byCategory(cat).filter { vm.activePresetIds.contains($0.id) }.count
+                                    Button {
+                                        withAnimation(.easeInOut(duration: 0.18)) {
+                                            vm.selectedCategory = cat
+                                            vm.activeSection = .modes
+                                        }
+                                    } label: {
+                                        HStack(spacing: 6) {
+                                            Text(cat.rawValue)
+                                                .font(.system(size: 16, weight: .black))
+                                                .tracking(-0.4)
+                                                .foregroundColor(isSelected ? MonumentColor.vermilion : MonumentColor.cream.opacity(0.75))
+                                            if activeCount > 0 {
+                                                Text("(\(activeCount))")
+                                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                                    .foregroundColor(MonumentColor.vermilion)
+                                            }
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        .padding(.top, 10)
+                    }
+
+                    if let err = vm.statusError {
+                        HStack(spacing: 12) {
+                            Text(err)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(MonumentColor.cream)
+                            Spacer()
+                            Button("OPEN PRIVACY SETTINGS →") {
+                                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture") {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 11, weight: .black, design: .monospaced))
+                            .foregroundColor(MonumentColor.pitchBlack)
                             .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(vm.isEnabled ? OsaiColor.vinylCrimson : Color.white.opacity(0.08))
+                            .padding(.vertical, 7)
+                            .background(MonumentColor.cream)
+                            .clipShape(Capsule())
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(MonumentColor.vermilion.opacity(0.92))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .padding(.top, 14)
+                    }
+
+                    Rectangle()
+                        .fill(MonumentColor.hairline)
+                        .frame(height: 1)
+                        .padding(.vertical, 22)
+
+                    // =================================================================
+                    // DYNAMIC CENTER STAGE (NO BOXY CARDS — PURE EDITORIAL LAYOUT)
+                    // =================================================================
+                    Group {
+                        switch vm.activeSection {
+                        case .modes:
+                            MonumentModesStage(vm: vm)
+                        case .gain:
+                            MonumentGainStage(vm: vm)
+                        case .eq:
+                            MonumentEqStage(vm: vm)
+                        case .guardAudio:
+                            MonumentGuardStage(vm: vm)
+                        case .faq:
+                            MonumentFaqStage(vm: vm)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+                    // =================================================================
+                    // BOTTOM ENGINE & MIX DOCK (UTILIZES LOWER STAGE SPACE CLEANLY)
+                    // =================================================================
+                    HStack(spacing: 14) {
+                        // Primary Engine Power Control (replaces removed left crimson rail)
+                        Button(action: { vm.togglePower() }) {
+                            HStack(spacing: 10) {
+                                Circle()
+                                    .fill(vm.isEnabled ? MonumentColor.cream : MonumentColor.vermilion)
+                                    .frame(width: 9, height: 9)
+                                Text(vm.isEnabled ? "ENGINE ACTIVE" : "START ENGINE")
+                                    .font(.system(size: 11, weight: .black, design: .monospaced))
+                                    .tracking(1.0)
+                            }
+                            .foregroundColor(MonumentColor.cream)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 12)
+                            .background(vm.isEnabled ? MonumentColor.vermilion : Color.black.opacity(0.55))
                             .overlay(
-                                Capsule().stroke(vm.isEnabled ? OsaiColor.vinylCrimson : OsaiColor.hairlineDark, lineWidth: 1)
+                                Capsule()
+                                    .stroke(vm.isEnabled ? MonumentColor.vermilion : MonumentColor.hairline, lineWidth: 1)
                             )
                             .clipShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                    }
 
-                    Spacer()
-
-                    Text(vm.activeMixLabel)
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundColor(Color(red: 0.937, green: 0.267, blue: 0.267))
-                        .lineLimit(2)
-
-                    Spacer().frame(height: 4)
-
-                    Text("Precision sound. Zero volume jumps.")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(OsaiColor.inkLight.opacity(0.85))
-                }
-                .padding(20)
-                .frame(height: 176)
-                .background(Color.black.opacity(0.55))
-                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(Color.white.opacity(0.14), lineWidth: 1))
-
-                if let err = vm.statusError {
-                    HStack(spacing: 8) {
-                        Text(err)
-                            .font(.system(size: 11))
-                            .foregroundColor(.white)
-                            .lineLimit(3)
-                        Spacer()
-                        Button("Privacy ↗") {
-                            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture") {
-                                NSWorkspace.shared.open(url)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11, weight: .semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Color.white)
-                        .foregroundColor(.black)
-                        .clipShape(Capsule())
-                    }
-                    .padding(12)
-                    .background(OsaiColor.vinylCrimson)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                }
-
-                // 2. WARM BONE MASTER GAIN + BASS/3D CARD
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        Text("01  GAIN (BOOST)")
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            .foregroundColor(OsaiColor.darkGrey)
-                        Spacer()
-                        Text(String(format: "+%.1f dB", vm.gainDb))
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundColor(OsaiColor.vinylCrimson)
-                    }
-
-                    Text("+\(Int(vm.boostPercent))%")
-                        .font(.system(size: 48, weight: .medium))
-                        .tracking(-2.0)
-                        .foregroundColor(OsaiColor.inkDark)
-
-                    Slider(
-                        value: Binding(
-                            get: { vm.boostPercent },
-                            set: { vm.setBoostManual($0) }
-                        ),
-                        in: 0...200
-                    )
-                    .tint(OsaiColor.vinylCrimson)
-
-                    HStack(spacing: 5) {
-                        ForEach([0.0, 50.0, 75.0, 100.0, 150.0, 200.0], id: \.self) { step in
-                            let selected = abs(vm.boostPercent - step) < 4
-                            Button("\(Int(step))%") {
-                                vm.setBoostManual(step)
-                            }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 7)
-                            .background(selected ? OsaiColor.inkDark : Color.clear)
-                            .foregroundColor(selected ? OsaiColor.warmBone : OsaiColor.inkDark)
-                            .overlay(Capsule().stroke(selected ? OsaiColor.inkDark : OsaiColor.hairlineLight, lineWidth: 1))
-                            .clipShape(Capsule())
-                        }
-                    }
-
-                    Divider().overlay(OsaiColor.hairlineLight)
-
-                    DesktopSliderRow(
-                        label: "BASS BOOST",
-                        value: Binding(get: { vm.bassPercent }, set: { vm.setBassManual($0) })
-                    )
-
-                    DesktopSliderRow(
-                        label: "3D THEATER SURROUND",
-                        value: Binding(get: { vm.spatialPercent }, set: { vm.setSpatialManual($0) })
-                    )
-                }
-                .padding(20)
-                .background(OsaiColor.warmBone)
-                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-
-                // 3. CLEAR SOUND GUARD CARD (ALWAYS ACCESSIBLE)
-                Button {
-                    vm.guardEnabled.toggle()
-                    vm.syncDSP()
-                } label: {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("CLEAR SOUND GUARD")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(OsaiColor.inkLight)
-                            Text("Stops crackling & distortion at loud volumes.")
-                                .font(.system(size: 11))
-                                .foregroundColor(OsaiColor.mutedGrey)
-                        }
-                        Spacer()
-                        Text(vm.guardEnabled ? "ON ●" : "OFF ○")
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(vm.guardEnabled ? OsaiColor.vinylCrimson : Color.clear)
-                            .overlay(Capsule().stroke(vm.guardEnabled ? OsaiColor.vinylCrimson : OsaiColor.darkGrey, lineWidth: 1))
-                            .clipShape(Capsule())
-                    }
-                    .padding(16)
-                    .background(OsaiColor.obsidian)
-                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(OsaiColor.darkGrey, lineWidth: 1))
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                }
-                .buttonStyle(.plain)
-
-                Spacer(minLength: 0)
-            }
-            .frame(width: 360)
-
-            // =========================================================================
-            // RIGHT WIDESCREEN WORKSPACE: SOUND MODES GRID (TOP) + 10-BAND EQ (BOTTOM)
-            // =========================================================================
-            VStack(spacing: 14) {
-                // 1. SOUND (MODES) MULTI-MODE MIXER CARD
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Sound (Modes)")
-                            .font(.system(size: 28, weight: .medium))
-                            .tracking(-1.0)
-                            .foregroundColor(OsaiColor.inkLight)
-                        Spacer()
-                        Text("CLICK MULTIPLE MODES TO MIX")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .foregroundColor(OsaiColor.vinylCrimson)
-                    }
-
-                    // Active Mix Bar
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(SoundPresets.all.filter { vm.activePresetIds.contains($0.id) }) { preset in
-                                Button {
-                                    vm.togglePresetInMix(preset.id)
-                                } label: {
-                                    Text(vm.activePresetIds.count > 1 ? "\(preset.name) ×" : "\(preset.name) ●")
-                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                        .foregroundColor(.white)
-                                        .padding(.horizontal, 13)
-                                        .padding(.vertical, 6)
-                                        .background(OsaiColor.vinylCrimson)
+                        // Interactive Active Mix Chips (no truncation, 1-click remove)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                if vm.activePresets.isEmpty {
+                                    Text("CUSTOM CURVE")
+                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                        .foregroundColor(MonumentColor.cream)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 8)
+                                        .background(Color.white.opacity(0.08))
                                         .clipShape(Capsule())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            if vm.activePresetIds.count > 1 {
-                                Button("CLEAR MIX ○") {
-                                    vm.togglePresetInMix("flat")
-                                }
-                                .buttonStyle(.plain)
-                                .font(.system(size: 11, design: .monospaced))
-                                .foregroundColor(OsaiColor.mutedGrey)
-                                .padding(.horizontal, 13)
-                                .padding(.vertical, 6)
-                                .overlay(Capsule().stroke(OsaiColor.hairlineDark, lineWidth: 1))
-                            }
-                        }
-                    }
-
-                    // 4 Category Pill Tabs
-                    HStack(spacing: 8) {
-                        ForEach(PresetCategory.allCases) { cat in
-                            let selected = vm.selectedCategory == cat
-                            let activeCount = SoundPresets.byCategory(cat).filter { vm.activePresetIds.contains($0.id) }.count
-                            Button {
-                                vm.selectedCategory = cat
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Text(cat.number)
-                                        .font(.system(size: 10, design: .monospaced))
-                                        .foregroundColor(selected ? OsaiColor.vinylCrimson : OsaiColor.mutedGrey)
-                                    Text(cat.rawValue)
-                                        .font(.system(size: 11, weight: .semibold))
-                                    if activeCount > 0 {
-                                        Text("\(activeCount)")
-                                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(OsaiColor.vinylCrimson)
-                                            .foregroundColor(.white)
+                                } else {
+                                    ForEach(vm.activePresets) { preset in
+                                        Button {
+                                            if vm.activePresetIds.count > 1 {
+                                                vm.togglePresetInMix(preset.id)
+                                            }
+                                        } label: {
+                                            HStack(spacing: 6) {
+                                                Text(preset.name)
+                                                    .font(.system(size: 11, weight: .black, design: .monospaced))
+                                                if vm.activePresetIds.count > 1 {
+                                                    Text("×")
+                                                        .font(.system(size: 12, weight: .bold))
+                                                        .foregroundColor(MonumentColor.vermilion)
+                                                }
+                                            }
+                                            .foregroundColor(MonumentColor.cream)
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 8)
+                                            .background(Color.black.opacity(0.55))
+                                            .overlay(Capsule().stroke(MonumentColor.hairline, lineWidth: 1))
                                             .clipShape(Capsule())
+                                        }
+                                        .buttonStyle(.plain)
+                                        .help(vm.activePresetIds.count > 1 ? "Click to remove from mix" : "Active sound mode")
                                     }
                                 }
-                                .foregroundColor(selected ? OsaiColor.inkDark : OsaiColor.inkLight)
+
+                                if vm.activePresetIds.count > 1 {
+                                    Button("CLEAR") {
+                                        vm.togglePresetInMix("flat")
+                                    }
+                                    .buttonStyle(.plain)
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .foregroundColor(MonumentColor.muted)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 8)
+                                }
+                            }
+                        }
+
+                        // Quick Live Telemetry & One-Tap Controls
+                        HStack(spacing: 8) {
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.18)) { vm.activeSection = .gain }
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Text("GAIN +\(Int(vm.boostPercent))%")
+                                        .foregroundColor(MonumentColor.vermilion)
+                                    Text("BASS \(Int(vm.bassPercent))%")
+                                        .foregroundColor(MonumentColor.cream.opacity(0.85))
+                                    Text("3D \(Int(vm.spatialPercent))%")
+                                        .foregroundColor(MonumentColor.cream.opacity(0.85))
+                                }
+                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                 .padding(.horizontal, 14)
-                                .padding(.vertical, 9)
-                                .background(selected ? OsaiColor.warmBone : OsaiColor.obsidianCard)
+                                .padding(.vertical, 10)
+                                .background(Color.black.opacity(0.5))
+                                .overlay(Capsule().stroke(MonumentColor.hairline, lineWidth: 1))
                                 .clipShape(Capsule())
                             }
                             .buttonStyle(.plain)
+
+                            Button {
+                                vm.guardEnabled.toggle()
+                                vm.syncDSP()
+                            } label: {
+                                Text(vm.guardEnabled ? "GUARD ON ●" : "GUARD OFF ○")
+                                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                    .foregroundColor(vm.guardEnabled ? MonumentColor.pitchBlack : MonumentColor.muted)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 10)
+                                    .background(vm.guardEnabled ? MonumentColor.cream : Color.black.opacity(0.5))
+                                    .overlay(Capsule().stroke(vm.guardEnabled ? MonumentColor.cream : MonumentColor.hairline, lineWidth: 1))
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background(Color.black.opacity(0.45))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .stroke(MonumentColor.hairline, lineWidth: 1)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .padding(.top, 14)
 
-                    // 2-Column Widescreen Grid of Modes
-                    let presets = SoundPresets.byCategory(vm.selectedCategory)
-                    let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
-                    ScrollView(.vertical, showsIndicators: false) {
-                        LazyVGrid(columns: columns, spacing: 10) {
-                            ForEach(presets) { preset in
-                                let isActive = vm.activePresetIds.contains(preset.id)
-                                Button {
-                                    vm.togglePresetInMix(preset.id)
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        HStack {
-                                            Text(preset.name)
-                                                .font(.system(size: 13, weight: .semibold))
-                                                .foregroundColor(.white)
-                                            Spacer()
-                                            Text(isActive ? "IN MIX ●" : "+ ADD ○")
-                                                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                                .foregroundColor(isActive ? .white : OsaiColor.mutedGrey)
-                                        }
-                                        Text(preset.subtitle)
-                                            .font(.system(size: 11.5))
-                                            .foregroundColor(isActive ? Color.white.opacity(0.9) : OsaiColor.mutedGrey)
-                                            .lineLimit(2)
-                                            .multilineTextAlignment(.leading)
-                                        Spacer(minLength: 0)
-                                        HStack(spacing: 8) {
-                                            Text("GAIN +\(Int(preset.boostPercent))%")
-                                            Text("BASS \(Int(preset.bassPercent))%")
-                                            Text("3D \(Int(preset.spatialPercent))%")
-                                        }
-                                        .font(.system(size: 10, design: .monospaced))
-                                        .foregroundColor(isActive ? Color.white.opacity(0.85) : OsaiColor.mutedGrey.opacity(0.8))
-                                    }
-                                    .padding(16)
-                                    .frame(maxWidth: .infinity, minHeight: 106, alignment: .topLeading)
-                                    .background(isActive ? OsaiColor.vinylCrimson : OsaiColor.obsidianCard)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                            .stroke(isActive ? OsaiColor.vinylCrimson : OsaiColor.darkGrey, lineWidth: 1)
-                                    )
-                                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
+                    // =================================================================
+                    // BOTTOM EDITORIAL FOOTER (Monument Serif Caption + Device Tag)
+                    // =================================================================
+                    Rectangle()
+                        .fill(MonumentColor.hairline)
+                        .frame(height: 1)
+                        .padding(.top, 14)
+                        .padding(.bottom, 12)
+
+                    HStack(alignment: .center, spacing: 24) {
+                        Text(vm.activeSubtitle)
+                            .font(.system(size: 15, weight: .regular, design: .serif))
+                            .foregroundColor(MonumentColor.vermilion)
+                            .lineLimit(1)
+
+                        Spacer()
+
+                        Text(vm.outputDeviceName)
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .tracking(1.1)
+                            .foregroundColor(MonumentColor.muted)
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, 36)
+                .padding(.vertical, 26)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(OsaiColor.obsidian)
-                .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(OsaiColor.darkGrey, lineWidth: 1))
-                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
 
-                // 2. FULL-WIDTH WARM BONE 10-BAND STUDIO EQ CARD (ALL 10 BANDS IN ONE ROW!)
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        Text("Studio (EQ)")
-                            .font(.system(size: 24, weight: .medium))
-                            .tracking(-0.8)
-                            .foregroundColor(OsaiColor.inkDark)
-                        Spacer()
-                        Text("31HZ — 16KHZ • ±12 dB")
-                            .font(.system(size: 10, design: .monospaced))
-                            .foregroundColor(OsaiColor.darkGrey)
+                // =====================================================================
+                // RIGHT VERTICAL METADATA STRIP (Exact Monument Frame 4 & 7 Detail)
+                // =====================================================================
+                VStack {
+                    Text(vm.outputDeviceName)
+                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                        .foregroundColor(MonumentColor.cream.opacity(0.65))
+                        .fixedSize()
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 24, height: 150)
+                        .padding(.top, 28)
+
+                    Spacer()
+
+                    Text("Zero volume jumps")
+                        .font(.system(size: 10, weight: .regular, design: .serif))
+                        .foregroundColor(MonumentColor.cream.opacity(0.6))
+                        .fixedSize()
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 24, height: 130)
+                        .padding(.bottom, 22)
+                }
+                .frame(width: 34)
+            }
+        }
+    }
+}
+
+// =============================================================================
+// STAGE 1: MONUMENTAL SOUND MODES (MULTI-MODE MIXER — ZERO VOLUME JUMP)
+// =============================================================================
+struct MonumentModesStage: View {
+    @ObservedObject var vm: OsaiViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(vm.selectedCategory.rawValue)
+                    .font(.system(size: 38, weight: .black))
+                    .tracking(-1.4)
+                    .foregroundColor(MonumentColor.vermilion)
+
+                Spacer()
+
+                if vm.activePresetIds.count > 1 {
+                    Button("CLEAR MIX ×") {
+                        vm.togglePresetInMix("flat")
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundColor(MonumentColor.cream)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .overlay(Capsule().stroke(MonumentColor.hairline, lineWidth: 1))
+                } else {
+                    Text("CLICK MULTIPLE TO MIX")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .tracking(1.2)
+                        .foregroundColor(MonumentColor.muted)
+                }
+            }
+
+            let presets = SoundPresets.byCategory(vm.selectedCategory)
+            let cols = [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18)]
+
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVGrid(columns: cols, spacing: 14) {
+                    ForEach(presets) { preset in
+                        let isActive = vm.activePresetIds.contains(preset.id)
                         Button {
-                            vm.togglePresetInMix("flat")
+                            vm.togglePresetInMix(preset.id)
                         } label: {
-                            Text("RESET FLAT ○")
-                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                .foregroundColor(OsaiColor.inkDark)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .overlay(Capsule().stroke(OsaiColor.inkDark, lineWidth: 1))
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(alignment: .center) {
+                                    Text(preset.name)
+                                        .font(.system(size: 20, weight: .black))
+                                        .tracking(-0.5)
+                                        .foregroundColor(isActive ? MonumentColor.pitchBlack : MonumentColor.cream)
+                                    Spacer()
+                                    Text(isActive ? "IN MIX ●" : "+ ADD")
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .foregroundColor(isActive ? MonumentColor.pitchBlack : MonumentColor.vermilion)
+                                }
+
+                                Text(preset.subtitle)
+                                    .font(.system(size: 13, weight: .regular, design: .serif))
+                                    .foregroundColor(isActive ? MonumentColor.pitchBlack.opacity(0.85) : MonumentColor.cream.opacity(0.68))
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+
+                                Spacer(minLength: 0)
+
+                                HStack(spacing: 14) {
+                                    Text("BASS \(Int(preset.bassPercent))%")
+                                    Text("3D \(Int(preset.spatialPercent))%")
+                                }
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundColor(isActive ? MonumentColor.pitchBlack.opacity(0.75) : MonumentColor.muted)
+                            }
+                            .padding(20)
+                            .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
+                            .background(isActive ? MonumentColor.vermilion : Color.black.opacity(0.45))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    .stroke(isActive ? MonumentColor.vermilion : MonumentColor.hairline, lineWidth: 1)
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
+                }
+            }
+        }
+    }
+}
 
-                    MacFrequencyCurveView(bandsDb: vm.bandsDb)
-                        .frame(height: 82)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(OsaiColor.pitchBlack)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+// =============================================================================
+// STAGE 2: GAIN & DSP (MANUAL HEADPHONE-SAFE GAIN + BASS + 3D)
+// =============================================================================
+struct MonumentGainStage: View {
+    @ObservedObject var vm: OsaiViewModel
 
-                    HStack(spacing: 6) {
-                        ForEach(0..<10, id: \.self) { idx in
-                            VStack(spacing: 6) {
-                                Text(String(format: "%+.0f", vm.bandsDb[idx]))
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .foregroundColor(vm.bandsDb[idx] != 0 ? OsaiColor.vinylCrimson : OsaiColor.inkDark)
-                                Button("+") { vm.adjustBand(index: idx, delta: 1) }
-                                    .buttonStyle(.plain)
-                                    .frame(width: 28, height: 28)
-                                    .background(OsaiColor.warmBone)
-                                    .foregroundColor(OsaiColor.inkDark)
-                                    .clipShape(Circle())
-                                Button("−") { vm.adjustBand(index: idx, delta: -1) }
-                                    .buttonStyle(.plain)
-                                    .frame(width: 28, height: 28)
-                                    .background(OsaiColor.warmBone)
-                                    .foregroundColor(OsaiColor.inkDark)
-                                    .clipShape(Circle())
-                                Text(SoundPresets.freqLabels[idx])
-                                    .font(.system(size: 10, design: .monospaced))
-                                    .foregroundColor(OsaiColor.darkGrey)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            HStack(alignment: .lastTextBaseline, spacing: 18) {
+                Text("+\(Int(vm.boostPercent))%")
+                    .font(.system(size: 86, weight: .black))
+                    .tracking(-4.0)
+                    .foregroundColor(MonumentColor.cream)
+                Text(String(format: "+%.1f dB MANUAL GAIN", vm.gainDb))
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                    .foregroundColor(MonumentColor.vermilion)
+            }
+
+            Slider(
+                value: Binding(get: { vm.boostPercent }, set: { vm.setBoostManual($0) }),
+                in: 0...200
+            )
+            .tint(MonumentColor.vermilion)
+
+            HStack(spacing: 10) {
+                ForEach([0.0, 25.0, 50.0, 75.0, 100.0, 150.0, 200.0], id: \.self) { step in
+                    let sel = abs(vm.boostPercent - step) < 4
+                    Button("\(Int(step))%") { vm.setBoostManual(step) }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .black, design: .monospaced))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .background(sel ? MonumentColor.cream : Color.black.opacity(0.4))
+                        .foregroundColor(sel ? MonumentColor.pitchBlack : MonumentColor.cream)
+                        .overlay(Capsule().stroke(sel ? MonumentColor.cream : MonumentColor.hairline, lineWidth: 1))
+                        .clipShape(Capsule())
+                }
+            }
+
+            HStack(spacing: 32) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("BASS BOOST")
+                            .font(.system(size: 12, weight: .black, design: .monospaced))
+                            .foregroundColor(MonumentColor.cream)
+                        Spacer()
+                        Text("\(Int(vm.bassPercent))%")
+                            .font(.system(size: 13, weight: .bold, design: .monospaced))
+                            .foregroundColor(MonumentColor.vermilion)
+                    }
+                    Slider(value: Binding(get: { vm.bassPercent }, set: { vm.setBassManual($0) }), in: 0...100)
+                        .tint(MonumentColor.vermilion)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("3D THEATER SURROUND")
+                            .font(.system(size: 12, weight: .black, design: .monospaced))
+                            .foregroundColor(MonumentColor.cream)
+                        Spacer()
+                        Text("\(Int(vm.spatialPercent))%")
+                            .font(.system(size: 13, weight: .bold, design: .monospaced))
+                            .foregroundColor(MonumentColor.vermilion)
+                    }
+                    Slider(value: Binding(get: { vm.spatialPercent }, set: { vm.setSpatialManual($0) }), in: 0...100)
+                        .tint(MonumentColor.vermilion)
+                }
+            }
+            .padding(.top, 8)
+        }
+    }
+}
+
+// =============================================================================
+// STAGE 3: 10-BAND STUDIO EQ
+// =============================================================================
+struct MonumentEqStage: View {
+    @ObservedObject var vm: OsaiViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text("10-BAND STUDIO EQ")
+                    .font(.system(size: 32, weight: .black))
+                    .tracking(-1.0)
+                    .foregroundColor(MonumentColor.vermilion)
+                Spacer()
+                Button("RESET FLAT ○") { vm.togglePresetInMix("flat") }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundColor(MonumentColor.cream)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .overlay(Capsule().stroke(MonumentColor.cream, lineWidth: 1))
+            }
+
+            MacFrequencyCurveView(bandsDb: vm.bandsDb)
+                .frame(height: 110)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 14)
+                .background(Color.black.opacity(0.55))
+                .overlay(RoundedRectangle(cornerRadius: 20).stroke(MonumentColor.hairline, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+
+            HStack(spacing: 8) {
+                ForEach(0..<10, id: \.self) { idx in
+                    VStack(spacing: 8) {
+                        Text(String(format: "%+.0f", vm.bandsDb[idx]))
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                            .foregroundColor(vm.bandsDb[idx] != 0 ? MonumentColor.vermilion : MonumentColor.cream)
+                        Button("+") { vm.adjustBand(index: idx, delta: 1) }
+                            .buttonStyle(.plain)
+                            .frame(width: 34, height: 34)
+                            .background(Color.white.opacity(0.1))
+                            .foregroundColor(MonumentColor.cream)
+                            .clipShape(Circle())
+                        Button("−") { vm.adjustBand(index: idx, delta: -1) }
+                            .buttonStyle(.plain)
+                            .frame(width: 34, height: 34)
+                            .background(Color.white.opacity(0.1))
+                            .foregroundColor(MonumentColor.cream)
+                            .clipShape(Circle())
+                        Text(SoundPresets.freqLabels[idx])
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundColor(MonumentColor.muted)
+                    }
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.black.opacity(0.45))
+                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(MonumentColor.hairline, lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// STAGE 4: CLEAR SOUND GUARD
+// =============================================================================
+struct MonumentGuardStage: View {
+    @ObservedObject var vm: OsaiViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Text("KEEP THE AUDIO\nCLEAN.")
+                .font(.system(size: 52, weight: .black))
+                .tracking(-2.0)
+                .foregroundColor(MonumentColor.vermilion)
+
+            Text("Clear Sound Guard watches every peak in real time so your movies and music stay loud, warm, and crisp — never harsh or crackling.")
+                .font(.system(size: 18, weight: .regular, design: .serif))
+                .foregroundColor(MonumentColor.cream.opacity(0.85))
+                .frame(maxWidth: 620, alignment: .leading)
+
+            Button {
+                vm.guardEnabled.toggle()
+                vm.syncDSP()
+            } label: {
+                HStack(spacing: 14) {
+                    Text(vm.guardEnabled ? "CLEAR SOUND GUARD IS ON" : "CLEAR SOUND GUARD IS OFF")
+                        .font(.system(size: 13, weight: .black, design: .monospaced))
+                    Text(vm.guardEnabled ? "●" : "○")
+                }
+                .foregroundColor(vm.guardEnabled ? MonumentColor.pitchBlack : MonumentColor.cream)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 14)
+                .background(vm.guardEnabled ? MonumentColor.cream : Color.clear)
+                .overlay(Capsule().stroke(MonumentColor.cream, lineWidth: 1.5))
+                .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+// =============================================================================
+// STAGE 5: FAQ & SOUND GUIDE (HEADPHONES, WIRED EARBUDS, BEST MIXES, SHOWER)
+// =============================================================================
+struct MonumentFaqStage: View {
+    @ObservedObject var vm: OsaiViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("SOUND GUIDE & FAQ")
+                    .font(.system(size: 36, weight: .black))
+                    .tracking(-1.2)
+                    .foregroundColor(MonumentColor.vermilion)
+                Spacer()
+                Text("OVERHEAD · WIRED · MIXES · SHOWER")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(1.2)
+                    .foregroundColor(MonumentColor.muted)
+            }
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 10) {
+                    ForEach(OsaiFaqs.all) { item in
+                        let isOpen = vm.expandedFaqId == item.id
+                        VStack(alignment: .leading, spacing: 10) {
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.18)) {
+                                    vm.expandedFaqId = isOpen ? nil : item.id
+                                }
+                            } label: {
+                                HStack(alignment: .center, spacing: 12) {
+                                    Text(item.tag)
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .foregroundColor(MonumentColor.vermilion)
+                                        .frame(width: 150, alignment: .leading)
+                                    Text(item.question)
+                                        .font(.system(size: 16, weight: .black))
+                                        .tracking(-0.3)
+                                        .foregroundColor(MonumentColor.cream)
+                                        .multilineTextAlignment(.leading)
+                                    Spacer()
+                                    Text(isOpen ? "−" : "+")
+                                        .font(.system(size: 18, weight: .bold, design: .monospaced))
+                                        .foregroundColor(isOpen ? MonumentColor.vermilion : MonumentColor.muted)
+                                }
+                                .contentShape(Rectangle())
                             }
-                            .padding(.vertical, 8)
-                            .frame(maxWidth: .infinity)
-                            .background(Color.white)
-                            .overlay(RoundedRectangle(cornerRadius: 20).stroke(OsaiColor.hairlineLight, lineWidth: 1))
-                            .clipShape(RoundedRectangle(cornerRadius: 20))
+                            .buttonStyle(.plain)
+
+                            if isOpen {
+                                Text(item.answer)
+                                    .font(.system(size: 14, weight: .regular, design: .serif))
+                                    .foregroundColor(MonumentColor.cream.opacity(0.84))
+                                    .lineSpacing(4)
+                                    .padding(.leading, 162)
+
+                                if let label = item.quickMixLabel, let ids = item.quickMixIds {
+                                    Button(label + " →") {
+                                        vm.applyQuickMix(ids)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .font(.system(size: 10.5, weight: .black, design: .monospaced))
+                                    .foregroundColor(MonumentColor.pitchBlack)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 8)
+                                    .background(MonumentColor.cream)
+                                    .clipShape(Capsule())
+                                    .padding(.leading, 162)
+                                    .padding(.top, 2)
+                                }
+                            }
                         }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 14)
+                        .background(isOpen ? Color.black.opacity(0.62) : Color.black.opacity(0.42))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .stroke(isOpen ? MonumentColor.vermilion.opacity(0.65) : MonumentColor.hairline, lineWidth: 1)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
                 }
-                .padding(20)
-                .background(OsaiColor.warmBone)
-                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .padding(18)
-        }
-    }
-}
-
-struct AuralisAmbientMacBackground: View {
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate * 0.3
-            Canvas { ctx, size in
-                ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 0.004, green: 0.004, blue: 0.012)))
-
-                let w = size.width
-                let h = size.height
-
-                // Layered flowing crimson light waves matching Auralis (#ef4444, #dc2626, #b91c1c)
-                let c1 = CGPoint(x: w * (0.28 + 0.16 * sin(t * 0.7)), y: h * (0.32 + 0.14 * cos(t * 0.5)))
-                let g1 = Gradient(colors: [Color(red: 0.937, green: 0.267, blue: 0.267).opacity(0.42), .clear])
-                ctx.fill(
-                    Path(CGRect(origin: .zero, size: size)),
-                    with: .radialGradient(g1, center: c1, startRadius: 10, endRadius: max(w, h) * 0.62)
-                )
-
-                let c2 = CGPoint(x: w * (0.72 + 0.14 * cos(t * 0.6)), y: h * (0.64 + 0.16 * sin(t * 0.45)))
-                let g2 = Gradient(colors: [Color(red: 0.863, green: 0.149, blue: 0.149).opacity(0.36), .clear])
-                ctx.fill(
-                    Path(CGRect(origin: .zero, size: size)),
-                    with: .radialGradient(g2, center: c2, startRadius: 10, endRadius: max(w, h) * 0.58)
-                )
-
-                let c3 = CGPoint(x: w * (0.50 + 0.18 * sin(t * 0.35 + 1.2)), y: h * (0.48 + 0.12 * cos(t * 0.4)))
-                let g3 = Gradient(colors: [Color(red: 0.725, green: 0.110, blue: 0.110).opacity(0.28), .clear])
-                ctx.fill(
-                    Path(CGRect(origin: .zero, size: size)),
-                    with: .radialGradient(g3, center: c3, startRadius: 10, endRadius: max(w, h) * 0.5)
-                )
-
-                // Soft dark vignette around edges
-                let vig = Gradient(colors: [.clear, Color.black.opacity(0.68)])
-                ctx.fill(
-                    Path(CGRect(origin: .zero, size: size)),
-                    with: .radialGradient(vig, center: CGPoint(x: w * 0.5, y: h * 0.5), startRadius: min(w, h) * 0.25, endRadius: max(w, h) * 0.85)
-                )
-            }
-        }
-    }
-}
-
-struct DesktopSliderRow: View {
-    let label: String
-    @Binding var value: Double
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(label)
-                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                    .foregroundColor(OsaiColor.inkDark)
-                Spacer()
-                Text("\(Int(value))%")
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundColor(OsaiColor.vinylCrimson)
-            }
-            Slider(value: $value, in: 0...100)
-                .tint(OsaiColor.vinylCrimson)
         }
     }
 }
@@ -691,7 +1047,7 @@ struct MacFrequencyCurveView: View {
             var zeroLine = Path()
             zeroLine.move(to: CGPoint(x: 0, y: midY))
             zeroLine.addLine(to: CGPoint(x: size.width, y: midY))
-            ctx.stroke(zeroLine, with: .color(Color.white.opacity(0.18)), lineWidth: 1)
+            ctx.stroke(zeroLine, with: .color(MonumentColor.hairline), lineWidth: 1)
 
             guard bandsDb.count >= 2 else { return }
             let stepX = size.width / CGFloat(bandsDb.count - 1)
@@ -708,13 +1064,13 @@ struct MacFrequencyCurveView: View {
                 let cx = (p0.x + p1.x) / 2
                 curve.addCurve(to: p1, control1: CGPoint(x: cx, y: p0.y), control2: CGPoint(x: cx, y: p1.y))
             }
-            ctx.stroke(curve, with: .color(OsaiColor.warmBone), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            ctx.stroke(curve, with: .color(MonumentColor.cream), style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
 
             for pt in pts {
-                let outer = CGRect(x: pt.x - 4.5, y: pt.y - 4.5, width: 9, height: 9)
-                ctx.fill(Path(ellipseIn: outer), with: .color(OsaiColor.vinylCrimson))
+                let outer = CGRect(x: pt.x - 5, y: pt.y - 5, width: 10, height: 10)
+                ctx.fill(Path(ellipseIn: outer), with: .color(MonumentColor.vermilion))
                 let inner = CGRect(x: pt.x - 2, y: pt.y - 2, width: 4, height: 4)
-                ctx.fill(Path(ellipseIn: inner), with: .color(.white))
+                ctx.fill(Path(ellipseIn: inner), with: .color(MonumentColor.cream))
             }
         }
     }

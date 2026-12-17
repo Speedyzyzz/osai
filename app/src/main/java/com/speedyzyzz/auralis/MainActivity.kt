@@ -134,6 +134,8 @@ fun AuralisEditorialExperience() {
     var modesSheetY by remember { mutableIntStateOf(0) }
     var eqSheetY by remember { mutableIntStateOf(0) }
     var cleanSheetY by remember { mutableIntStateOf(0) }
+    var faqSheetY by remember { mutableIntStateOf(0) }
+    var expandedFaqId by rememberSaveable { mutableStateOf<String?>("overhead") }
 
     // Scroll-driven soft top corner morphing (36.dp -> 18.dp, never sharp!)
     fun morphRadius(sheetY: Int): Dp {
@@ -995,12 +997,143 @@ fun AuralisEditorialExperience() {
             }
 
             // ---------------------------------------------------------------------
+            // SHEET 05 (WARM BONE #F1F0EE): SOUND GUIDE & FAQ
+            // ---------------------------------------------------------------------
+            Surface(
+                shape = RoundedCornerShape(
+                    topStart = morphRadius(faqSheetY),
+                    topEnd = morphRadius(faqSheetY)
+                ),
+                color = AuralisPalette.WarmBone,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset(y = (-84).dp)
+                    .onGloballyPositioned { faqSheetY = it.positionInParent().y.roundToInt() }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 32.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "05",
+                            fontSize = 13.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = AuralisPalette.DarkGrey
+                        )
+                        Text(
+                            text = "OVERHEAD • WIRED • MIXES • SHOWER",
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 0.6.sp,
+                            color = AuralisPalette.DarkGrey
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "Sound Guide\n& FAQ.",
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = (-1.6).sp,
+                        lineHeight = 44.sp,
+                        color = AuralisPalette.InkDark
+                    )
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    val faqs = listOf(
+                        Triple(
+                            "overhead",
+                            "Best setup for Over-Ear / Overhead Headphones?",
+                            "Over-ear headphones already have large drivers. Mix CRYSTAL CLEAR + 3D SPATIAL for music or CINEMA for movies. Keep Manual Gain gentle (0–40%), Bass 40–65%, and leave Clear Sound Guard ON."
+                        ),
+                        Triple(
+                            "wired",
+                            "Best setup for Wired Earphones (Apple USB-C EarPods)?",
+                            "Use EARPODS TUNE solo for daily listening, or mix EARPODS TUNE + DEEP BASS (or GYM EARPODS MAX in loud gyms). Raise Manual Gain smoothly until full, and keep Clear Sound Guard ON."
+                        ),
+                        Triple(
+                            "mixes",
+                            "Which Mode Mixes sound best (and what to avoid)?",
+                            "Stick to 2–3 complementary modes:\n• Movies: CINEMA + VOCAL / PODCAST\n• Wired Earbuds / Gym: EARPODS TUNE + DEEP BASS\n• Overhead Headphones: CRYSTAL CLEAR + 3D SPATIAL\n• Bathroom Speaker: SHOWER solo (3D off)\nAvoid stacking 5+ opposite modes — opposite EQ curves cancel each other out."
+                        ),
+                        Triple(
+                            "shower",
+                            "Why use SHOWER mode in the bathroom?",
+                            "Tiled bathrooms amplify muddy 125–250 Hz reflections while running water drowns out vocals. SHOWER cuts tile boominess, stops tiny speaker rattle at 31 Hz, lifts 1K–4K Hz vocals right through the water, and disables 3D so it never sounds hollow."
+                        ),
+                        Triple(
+                            "guard",
+                            "What is Clear Sound Guard & why doesn't volume jump?",
+                            "Clear Sound Guard watches every loud peak in real time so audio stays loud and crisp without crackling. Switching or mixing modes never changes your Manual Gain slider, protecting your ears from sudden loud spikes."
+                        )
+                    )
+
+                    faqs.forEach { (id, question, answer) ->
+                        val isOpen = expandedFaqId == id
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (isOpen) Color(0xFFE5E2DC) else Color(0xFFEBE8E3),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    expandedFaqId = if (isOpen) null else id
+                                }
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = question,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = AuralisPalette.InkDark,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = if (isOpen) "−" else "+",
+                                        fontSize = 18.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = AuralisPalette.VinylCrimson,
+                                        modifier = Modifier.padding(start = 10.dp)
+                                    )
+                                }
+                                if (isOpen) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = answer,
+                                        fontSize = 13.5.sp,
+                                        lineHeight = 20.sp,
+                                        color = AuralisPalette.DarkGrey
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+            }
+
+            // ---------------------------------------------------------------------
             // FULL-BLEED VINYL CRIMSON FOOTER (CLEAN, UNIVERSAL)
             // ---------------------------------------------------------------------
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .offset(y = (-84).dp)
+                    .offset(y = (-104).dp)
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .background(AuralisPalette.VinylCrimson)
                     .navigationBarsPadding()
@@ -1173,7 +1306,8 @@ fun AuralisEditorialExperience() {
                             "01  Gain (Boost)" to gainSheetY,
                             "02  Sound (Modes)" to modesSheetY,
                             "03  Studio (EQ)" to eqSheetY,
-                            "04  Keep the Audio (Clean)" to cleanSheetY
+                            "04  Keep the Audio (Clean)" to cleanSheetY,
+                            "05  Sound Guide & FAQ" to faqSheetY
                         )
 
                         navTargets.forEach { (title, targetY) ->

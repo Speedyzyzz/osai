@@ -114,6 +114,17 @@ enum SoundPresets {
             bandsDb: [-1.5, -1.0, 0.0, 0.0, 0.5, 1.5, 3.5, 5.5, 7.5, 8.0],
             limiterCeilingDb: -1.5
         ),
+        SoundPreset(
+            id: "shower",
+            category: .clarity,
+            name: "SHOWER",
+            subtitle: "Cuts bathroom tile boominess & lifts vocals right through running shower water",
+            boostPercent: 60,
+            bassPercent: 30,
+            spatialPercent: 0,
+            bandsDb: [-5.0, 3.5, -3.5, -3.0, 1.5, 4.5, 5.5, 5.0, 2.0, -1.5],
+            limiterCeilingDb: -0.5
+        ),
 
         // 03 BASS & IMMERSION
         SoundPreset(

@@ -70,7 +70,7 @@ half4 main(float2 fragCoord) {
     col += c1 * light;
 
     float grain = fract(sin(dot(uv, float2(12.9898, 78.233))) * 43758.5453 + u_time);
-    col += (grain - 0.5) * u_grain * 0.12;
+    col += (grain - 0.5) * u_grain * 0.5;
 
     float dist = length(uv - float2(0.5, 0.5));
     col *= smoothstep(1.2, 0.2, dist);
