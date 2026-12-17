@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ShieldCheck, Sliders, Volume2, Waves, RotateCcw, ExternalLink } from "lucide-react";
+import { Sliders, Volume2, Waves, RotateCcw, ExternalLink } from "lucide-react";
 import Auralis from "@/components/ui/auralis";
 import { ParticleButton } from "@/components/ui/particle-button";
 import {
@@ -41,7 +41,7 @@ export default function App() {
   const [bassPercent, setBassPercent] = useState(65);
   const [spatialPercent, setSpatialPercent] = useState(75);
   const [bandsDb, setBandsDb] = useState<number[]>(SOUND_PRESETS[0].bandsDb);
-  const [guardEnabled, setGuardEnabled] = useState(true);
+  const guardEnabled = true; // Clear Sound Guard is always ON under the hood
   const [status, setStatus] = useState<AudioBackendStatus>({
     engine: "WINDOWS AUDIO ENGINE",
     apoInstalled: false,
@@ -90,13 +90,21 @@ export default function App() {
     } else {
       const cleaned = activeIds.filter((id) => id !== "flat");
       if (cleaned.includes(presetId)) {
-        nextIds = cleaned.length > 1 ? cleaned.filter((id) => id !== presetId) : cleaned;
+        nextIds = cleaned.filter((id) => id !== presetId);
       } else {
         nextIds = [...cleaned, presetId];
       }
     }
 
     setActiveIds(nextIds);
+    if (nextIds.length === 0) {
+      setBandsDb([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+      setBassPercent(0);
+      setSpatialPercent(0);
+      setEnabled(false);
+      return;
+    }
+
     const chosen = SOUND_PRESETS.filter((p) => nextIds.includes(p.id));
     if (chosen.length === 0) return;
 
@@ -281,33 +289,6 @@ export default function App() {
               </div>
             </div>
           </div>
-
-          {/* Clear Sound Guard Card */}
-          <ParticleButton
-            variant="outline"
-            onClick={() => setGuardEnabled((g) => !g)}
-            className="flex h-auto w-full items-center justify-between gap-3 rounded-[24px] border border-white/15 bg-black/60 p-4 text-left backdrop-blur-xl hover:border-white/30"
-          >
-            <div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#F1F0EE]">
-                <ShieldCheck className="h-4 w-4 text-[#E63B24]" />
-                CLEAR SOUND GUARD
-              </div>
-              <p className="mt-1 whitespace-normal text-[11px] font-normal text-[#b0aeac]">
-                Stops crackling & distortion at loud volumes.
-              </p>
-            </div>
-            <span
-              className={cn(
-                "shrink-0 rounded-full border px-3 py-1 font-mono text-[10px] font-semibold",
-                guardEnabled
-                  ? "border-[#E63B24] bg-[#E63B24] text-white"
-                  : "border-white/20 text-white/60",
-              )}
-            >
-              {guardEnabled ? "ON" : "OFF"}
-            </span>
-          </ParticleButton>
 
           {/* Windows Equalizer APO Driver Status */}
           <div className="rounded-[22px] border border-white/10 bg-black/45 px-4 py-3 backdrop-blur-xl">

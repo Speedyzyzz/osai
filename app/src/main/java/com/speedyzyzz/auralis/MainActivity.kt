@@ -101,7 +101,6 @@ enum class OsaiSection(val label: String) {
     MODES("MODES"),
     GAIN("GAIN"),
     EQ("EQ"),
-    GUARD("GUARD"),
     FAQ("FAQ")
 }
 
@@ -310,11 +309,6 @@ fun MonumentOsaiMobileApp() {
     var selectedCategory by rememberSaveable { mutableStateOf(PresetCategory.CLARITY) }
     var expandedFaqId by rememberSaveable { mutableStateOf<String?>("overhead") }
 
-    val powerManager = remember { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
-    var pocketGuardActive by remember {
-        mutableStateOf(powerManager.isIgnoringBatteryOptimizations(context.packageName))
-    }
-
     val activePresets = remember(state.activePresetIds) {
         SoundPresets.ALL.filter { state.activePresetIds.contains(it.id) }
     }
@@ -453,25 +447,6 @@ fun MonumentOsaiMobileApp() {
                             AudioEngineService.sync(context)
                         }
                     )
-                    OsaiSection.GUARD -> MobileGuardStage(
-                        state = state,
-                        pocketGuardActive = pocketGuardActive,
-                        onToggleGuard = {
-                            AudioStateStore.update(context) { it.copy(limiterEnabled = !it.limiterEnabled) }
-                            AudioEngineService.sync(context)
-                        },
-                        onRequestPocketGuard = {
-                            pocketGuardActive = powerManager.isIgnoringBatteryOptimizations(context.packageName)
-                            if (!pocketGuardActive) {
-                                try {
-                                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                        data = Uri.parse("package:${context.packageName}")
-                                    }
-                                    context.startActivity(intent)
-                                } catch (_: Exception) {}
-                            }
-                        }
-                    )
                     OsaiSection.FAQ -> MobileFaqStage(
                         expandedFaqId = expandedFaqId,
                         onToggleFaq = { id ->
@@ -529,11 +504,11 @@ fun MonumentOsaiMobileApp() {
                 ) {
                     if (activePresets.isEmpty()) {
                         Text(
-                            text = "CUSTOM",
+                            text = if (state.isEnabled) "CUSTOM" else "NO MODE",
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = MonumentPalette.Cream,
+                            color = if (state.isEnabled) MonumentPalette.Cream else MonumentPalette.Muted,
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(Color(0x18FFFFFF))
@@ -543,10 +518,8 @@ fun MonumentOsaiMobileApp() {
                         activePresets.forEach { preset ->
                             ParticleButton(
                                 onClick = {
-                                    if (state.activePresetIds.size > 1) {
-                                        AudioStateStore.togglePresetInMix(context, preset.id)
-                                        AudioEngineService.sync(context)
-                                    }
+                                    AudioStateStore.togglePresetInMix(context, preset.id)
+                                    AudioEngineService.sync(context)
                                 },
                                 backgroundColor = Color(0x88000000),
                                 borderColor = MonumentPalette.Hairline,
@@ -563,14 +536,12 @@ fun MonumentOsaiMobileApp() {
                                         fontWeight = FontWeight.Black,
                                         color = MonumentPalette.Cream
                                     )
-                                    if (state.activePresetIds.size > 1) {
-                                        Text(
-                                            text = "×",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MonumentPalette.Vermilion
-                                        )
-                                    }
+                                    Text(
+                                        text = "×",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MonumentPalette.Vermilion
+                                    )
                                 }
                             }
                         }
@@ -594,26 +565,6 @@ fun MonumentOsaiMobileApp() {
                             }
                         }
                     }
-                }
-
-                // Clean GUARD Button (no dot)
-                ParticleButton(
-                    onClick = {
-                        AudioStateStore.update(context) { it.copy(limiterEnabled = !it.limiterEnabled) }
-                        AudioEngineService.sync(context)
-                    },
-                    backgroundColor = if (state.limiterEnabled) MonumentPalette.Cream else Color(0x88000000),
-                    borderColor = if (state.limiterEnabled) MonumentPalette.Cream else MonumentPalette.Hairline,
-                    particleColor = MonumentPalette.Vermilion,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
-                ) {
-                    Text(
-                        text = if (state.limiterEnabled) "GUARD" else "GUARD OFF",
-                        fontSize = 9.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
-                        color = if (state.limiterEnabled) MonumentPalette.PitchBlack else MonumentPalette.Muted
-                    )
                 }
             }
         }

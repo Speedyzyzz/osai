@@ -17,7 +17,6 @@ enum MonumentSection: String, CaseIterable, Identifiable {
     case modes = "MODES"
     case gain = "GAIN & DSP"
     case eq = "STUDIO EQ"
-    case guardAudio = "SOUND GUARD"
     case faq = "FAQ"
 
     var id: String { rawValue }
@@ -187,15 +186,21 @@ final class OsaiViewModel: ObservableObject {
         } else {
             nextSet.remove("flat")
             if nextSet.contains(presetId) {
-                if nextSet.count > 1 {
-                    nextSet.remove(presetId)
-                }
+                nextSet.remove(presetId)
             } else {
                 nextSet.insert(presetId)
             }
         }
 
         activePresetIds = nextSet
+        if nextSet.isEmpty {
+            bandsDb = Array(repeating: 0.0, count: 10)
+            bassPercent = 0
+            spatialPercent = 0
+            setEnabled(false)
+            return
+        }
+
         let presets = nextSet.map { SoundPresets.byId($0) }
         guard !presets.isEmpty else { return }
 
@@ -506,8 +511,6 @@ struct MonumentOsaiView: View {
                             MonumentGainStage(vm: vm)
                         case .eq:
                             MonumentEqStage(vm: vm)
-                        case .guardAudio:
-                            MonumentGuardStage(vm: vm)
                         case .faq:
                             MonumentFaqStage(vm: vm)
                         }
@@ -540,9 +543,9 @@ struct MonumentOsaiView: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 if vm.activePresets.isEmpty {
-                                    Text("CUSTOM CURVE")
+                                    Text(vm.isEnabled ? "CUSTOM CURVE" : "NO MODE")
                                         .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                        .foregroundColor(MonumentColor.cream)
+                                        .foregroundColor(vm.isEnabled ? MonumentColor.cream : MonumentColor.muted)
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 8)
                                         .background(Color.white.opacity(0.08))
@@ -550,18 +553,14 @@ struct MonumentOsaiView: View {
                                 } else {
                                     ForEach(vm.activePresets) { preset in
                                         Button {
-                                            if vm.activePresetIds.count > 1 {
-                                                vm.togglePresetInMix(preset.id)
-                                            }
+                                            vm.togglePresetInMix(preset.id)
                                         } label: {
                                             HStack(spacing: 6) {
                                                 Text(preset.name)
                                                     .font(.system(size: 11, weight: .black, design: .monospaced))
-                                                if vm.activePresetIds.count > 1 {
-                                                    Text("×")
-                                                        .font(.system(size: 12, weight: .bold))
-                                                        .foregroundColor(MonumentColor.vermilion)
-                                                }
+                                                Text("×")
+                                                    .font(.system(size: 12, weight: .bold))
+                                                    .foregroundColor(MonumentColor.vermilion)
                                             }
                                             .foregroundColor(MonumentColor.cream)
                                             .padding(.horizontal, 12)
@@ -572,7 +571,7 @@ struct MonumentOsaiView: View {
                                             .contentShape(Capsule())
                                         }
                                         .buttonStyle(.plain)
-                                        .help(vm.activePresetIds.count > 1 ? "Click to remove from mix" : "Active sound mode")
+                                        .help("Click to turn off or remove from mix")
                                     }
                                 }
 
@@ -612,22 +611,6 @@ struct MonumentOsaiView: View {
                                 .overlay(Capsule().stroke(MonumentColor.hairline, lineWidth: 1))
                                 .clipShape(Capsule())
                                 .contentShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-
-                            Button {
-                                vm.guardEnabled.toggle()
-                                vm.syncDSP()
-                            } label: {
-                                Text(vm.guardEnabled ? "GUARD ON ●" : "GUARD OFF ○")
-                                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                                    .foregroundColor(vm.guardEnabled ? MonumentColor.pitchBlack : MonumentColor.muted)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 10)
-                                    .background(vm.guardEnabled ? MonumentColor.cream : Color.black.opacity(0.5))
-                                    .overlay(Capsule().stroke(vm.guardEnabled ? MonumentColor.cream : MonumentColor.hairline, lineWidth: 1))
-                                    .clipShape(Capsule())
-                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }

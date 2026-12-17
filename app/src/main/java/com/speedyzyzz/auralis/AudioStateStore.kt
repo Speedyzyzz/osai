@@ -57,7 +57,7 @@ object AudioStateStore {
             bassPercent = prefs.getFloat("bass", defaultPreset.bassPercent),
             spatialPercent = prefs.getFloat("spatial", defaultPreset.spatialPercent),
             bandsDb = bands,
-            limiterEnabled = prefs.getBoolean("limiter", true),
+            limiterEnabled = true, // Clear Sound Guard is always ON under the hood
             limiterThresholdDb = prefs.getFloat("limiter_db", defaultPreset.limiterThresholdDb),
             autoWiredProfile = prefs.getBoolean("auto_wired", true)
         )
@@ -75,13 +75,26 @@ object AudioStateStore {
             } else {
                 nextSet.remove("flat")
                 if (nextSet.contains(presetId)) {
-                    if (nextSet.size > 1) nextSet.remove(presetId)
+                    nextSet.remove(presetId)
                 } else {
                     nextSet.add(presetId)
                 }
             }
+
+            // If user tapped the last active mode again, turn the effect OFF cleanly
+            if (nextSet.isEmpty()) {
+                return@update cur.copy(
+                    isEnabled = false,
+                    activePresetId = "none",
+                    activePresetIds = emptySet(),
+                    bassPercent = 0f,
+                    spatialPercent = 0f,
+                    bandsDb = List(10) { 0f }
+                )
+            }
+
             val presets = nextSet.mapNotNull { id -> SoundPresets.ALL.find { it.id == id } }
-                .ifEmpty { listOf(SoundPresets.byId("earpods")) }
+                .ifEmpty { listOf(SoundPresets.byId("flat")) }
 
             // Blend EQ bands (smart sum/average clamped to -12..+12 dB so complementary modes stack cleanly)
             val blendedBands = List(10) { bandIdx ->
