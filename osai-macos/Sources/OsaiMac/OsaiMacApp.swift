@@ -350,6 +350,7 @@ struct MonumentOsaiView: View {
         ZStack {
             // 1. Live Native Metal GPU Auralis Shader (snoise + crimson light + film grain)
             AuralisMetalBackground(speed: 0.3, grain: 0.6)
+                .allowsHitTesting(false)
                 .ignoresSafeArea()
 
             // 2. Subtle Monument Angled Contour Lines
@@ -384,6 +385,8 @@ struct MonumentOsaiView: View {
                                             .tracking(1.0)
                                             .foregroundColor(vm.isEnabled ? MonumentColor.cream : MonumentColor.muted)
                                     }
+                                    .padding(.vertical, 4)
+                                    .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
 
@@ -417,6 +420,7 @@ struct MonumentOsaiView: View {
                                             .font(.system(size: 20, weight: .black))
                                             .tracking(-0.6)
                                             .foregroundColor(isSelected ? MonumentColor.cream : MonumentColor.muted.opacity(0.65))
+                                            .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -448,6 +452,7 @@ struct MonumentOsaiView: View {
                                                     .foregroundColor(MonumentColor.vermilion)
                                             }
                                         }
+                                        .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -462,18 +467,21 @@ struct MonumentOsaiView: View {
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundColor(MonumentColor.cream)
                             Spacer()
-                            Button("OPEN PRIVACY SETTINGS →") {
+                            Button {
                                 if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture") {
                                     NSWorkspace.shared.open(url)
                                 }
+                            } label: {
+                                Text("OPEN PRIVACY SETTINGS →")
+                                    .font(.system(size: 11, weight: .black, design: .monospaced))
+                                    .foregroundColor(MonumentColor.pitchBlack)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 7)
+                                    .background(MonumentColor.cream)
+                                    .clipShape(Capsule())
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
-                            .font(.system(size: 11, weight: .black, design: .monospaced))
-                            .foregroundColor(MonumentColor.pitchBlack)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .background(MonumentColor.cream)
-                            .clipShape(Capsule())
                         }
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
@@ -529,6 +537,7 @@ struct MonumentOsaiView: View {
                                     .stroke(vm.isEnabled ? MonumentColor.vermilion : MonumentColor.hairline, lineWidth: 1)
                             )
                             .clipShape(Capsule())
+                            .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
 
@@ -565,6 +574,7 @@ struct MonumentOsaiView: View {
                                             .background(Color.black.opacity(0.55))
                                             .overlay(Capsule().stroke(MonumentColor.hairline, lineWidth: 1))
                                             .clipShape(Capsule())
+                                            .contentShape(Capsule())
                                         }
                                         .buttonStyle(.plain)
                                         .help(vm.activePresetIds.count > 1 ? "Click to remove from mix" : "Active sound mode")
@@ -572,14 +582,17 @@ struct MonumentOsaiView: View {
                                 }
 
                                 if vm.activePresetIds.count > 1 {
-                                    Button("CLEAR") {
+                                    Button {
                                         vm.togglePresetInMix("flat")
+                                    } label: {
+                                        Text("CLEAR")
+                                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                            .foregroundColor(MonumentColor.muted)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 8)
+                                            .contentShape(Capsule())
                                     }
                                     .buttonStyle(.plain)
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                    .foregroundColor(MonumentColor.muted)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 8)
                                 }
                             }
                         }
@@ -603,6 +616,7 @@ struct MonumentOsaiView: View {
                                 .background(Color.black.opacity(0.5))
                                 .overlay(Capsule().stroke(MonumentColor.hairline, lineWidth: 1))
                                 .clipShape(Capsule())
+                                .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
 
@@ -618,6 +632,7 @@ struct MonumentOsaiView: View {
                                     .background(vm.guardEnabled ? MonumentColor.cream : Color.black.opacity(0.5))
                                     .overlay(Capsule().stroke(vm.guardEnabled ? MonumentColor.cream : MonumentColor.hairline, lineWidth: 1))
                                     .clipShape(Capsule())
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }
@@ -704,15 +719,18 @@ struct MonumentModesStage: View {
                 Spacer()
 
                 if vm.activePresetIds.count > 1 {
-                    Button("CLEAR MIX ×") {
+                    Button {
                         vm.togglePresetInMix("flat")
+                    } label: {
+                        Text("CLEAR MIX ×")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundColor(MonumentColor.cream)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .overlay(Capsule().stroke(MonumentColor.hairline, lineWidth: 1))
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundColor(MonumentColor.cream)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                    .overlay(Capsule().stroke(MonumentColor.hairline, lineWidth: 1))
                 } else {
                     Text("CLICK MULTIPLE TO MIX")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
@@ -766,6 +784,7 @@ struct MonumentModesStage: View {
                                     .stroke(isActive ? MonumentColor.vermilion : MonumentColor.hairline, lineWidth: 1)
                             )
                             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
@@ -802,15 +821,20 @@ struct MonumentGainStage: View {
             HStack(spacing: 10) {
                 ForEach([0.0, 25.0, 50.0, 75.0, 100.0, 150.0, 200.0], id: \.self) { step in
                     let sel = abs(vm.boostPercent - step) < 4
-                    Button("\(Int(step))%") { vm.setBoostManual(step) }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .black, design: .monospaced))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 11)
-                        .background(sel ? MonumentColor.cream : Color.black.opacity(0.4))
-                        .foregroundColor(sel ? MonumentColor.pitchBlack : MonumentColor.cream)
-                        .overlay(Capsule().stroke(sel ? MonumentColor.cream : MonumentColor.hairline, lineWidth: 1))
-                        .clipShape(Capsule())
+                    Button {
+                        vm.setBoostManual(step)
+                    } label: {
+                        Text("\(Int(step))%")
+                            .font(.system(size: 12, weight: .black, design: .monospaced))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 11)
+                            .background(sel ? MonumentColor.cream : Color.black.opacity(0.4))
+                            .foregroundColor(sel ? MonumentColor.pitchBlack : MonumentColor.cream)
+                            .overlay(Capsule().stroke(sel ? MonumentColor.cream : MonumentColor.hairline, lineWidth: 1))
+                            .clipShape(Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
 
@@ -862,13 +886,18 @@ struct MonumentEqStage: View {
                     .tracking(-1.0)
                     .foregroundColor(MonumentColor.vermilion)
                 Spacer()
-                Button("RESET FLAT ○") { vm.togglePresetInMix("flat") }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundColor(MonumentColor.cream)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .overlay(Capsule().stroke(MonumentColor.cream, lineWidth: 1))
+                Button {
+                    vm.togglePresetInMix("flat")
+                } label: {
+                    Text("RESET FLAT ○")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundColor(MonumentColor.cream)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .overlay(Capsule().stroke(MonumentColor.cream, lineWidth: 1))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
             }
 
             MacFrequencyCurveView(bandsDb: vm.bandsDb)
@@ -885,18 +914,30 @@ struct MonumentEqStage: View {
                         Text(String(format: "%+.0f", vm.bandsDb[idx]))
                             .font(.system(size: 12, weight: .bold, design: .monospaced))
                             .foregroundColor(vm.bandsDb[idx] != 0 ? MonumentColor.vermilion : MonumentColor.cream)
-                        Button("+") { vm.adjustBand(index: idx, delta: 1) }
-                            .buttonStyle(.plain)
-                            .frame(width: 34, height: 34)
-                            .background(Color.white.opacity(0.1))
-                            .foregroundColor(MonumentColor.cream)
-                            .clipShape(Circle())
-                        Button("−") { vm.adjustBand(index: idx, delta: -1) }
-                            .buttonStyle(.plain)
-                            .frame(width: 34, height: 34)
-                            .background(Color.white.opacity(0.1))
-                            .foregroundColor(MonumentColor.cream)
-                            .clipShape(Circle())
+                        Button {
+                            vm.adjustBand(index: idx, delta: 1)
+                        } label: {
+                            Text("+")
+                                .font(.system(size: 15, weight: .bold, design: .monospaced))
+                                .frame(width: 34, height: 34)
+                                .background(Color.white.opacity(0.1))
+                                .foregroundColor(MonumentColor.cream)
+                                .clipShape(Circle())
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        Button {
+                            vm.adjustBand(index: idx, delta: -1)
+                        } label: {
+                            Text("−")
+                                .font(.system(size: 15, weight: .bold, design: .monospaced))
+                                .frame(width: 34, height: 34)
+                                .background(Color.white.opacity(0.1))
+                                .foregroundColor(MonumentColor.cream)
+                                .clipShape(Circle())
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
                         Text(SoundPresets.freqLabels[idx])
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundColor(MonumentColor.muted)
@@ -945,6 +986,7 @@ struct MonumentGuardStage: View {
                 .background(vm.guardEnabled ? MonumentColor.cream : Color.clear)
                 .overlay(Capsule().stroke(MonumentColor.cream, lineWidth: 1.5))
                 .clipShape(Capsule())
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
         }
@@ -1008,16 +1050,19 @@ struct MonumentFaqStage: View {
                                     .padding(.leading, 162)
 
                                 if let label = item.quickMixLabel, let ids = item.quickMixIds {
-                                    Button(label + " →") {
+                                    Button {
                                         vm.applyQuickMix(ids)
+                                    } label: {
+                                        Text(label + " →")
+                                            .font(.system(size: 10.5, weight: .black, design: .monospaced))
+                                            .foregroundColor(MonumentColor.pitchBlack)
+                                            .padding(.horizontal, 16)
+                                            .padding(.vertical, 8)
+                                            .background(MonumentColor.cream)
+                                            .clipShape(Capsule())
+                                            .contentShape(Capsule())
                                     }
                                     .buttonStyle(.plain)
-                                    .font(.system(size: 10.5, weight: .black, design: .monospaced))
-                                    .foregroundColor(MonumentColor.pitchBlack)
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 8)
-                                    .background(MonumentColor.cream)
-                                    .clipShape(Capsule())
                                     .padding(.leading, 162)
                                     .padding(.top, 2)
                                 }
