@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="OSAI — Precision Cross-Platform Audio">
+  <defs>
+    <radialGradient id="auralisGlow1" cx="72%" cy="28%" r="58%">
+      <stop offset="0%" stop-color="#E63B24" stop-opacity="0.52"/>
+      <stop offset="48%" stop-color="#9E0B10" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#070707" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="auralisGlow2" cx="24%" cy="82%" r="52%">
+      <stop offset="0%" stop-color="#DC2626" stop-opacity="0.40"/>
+      <stop offset="55%" stop-color="#520202" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#070707" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="vignette" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#070707" stop-opacity="0.18"/>
+      <stop offset="50%" stop-color="#070707" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#070707" stop-opacity="0.65"/>
+    </linearGradient>
+    <filter id="filmGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch" result="noise"/>
+      <feColorMatrix type="saturate" values="0" in="noise" result="mono"/>
+      <feComponentTransfer in="mono" result="soft">
+        <feFuncA type="linear" slope="0.11"/>
+      </feComponentTransfer>
+      <feBlend mode="screen" in="SourceGraphic" in2="soft"/>
+    </filter>
+    <clipPath id="cardClip">
+      <rect x="0" y="0" width="1200" height="440" rx="26"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <!-- Pitch Black Base + Auralis Crimson Clouds -->
+    <rect width="1200" height="440" fill="#070707"/>
+    <rect width="1200" height="440" fill="url(#auralisGlow1)"/>
+    <rect width="1200" height="440" fill="url(#auralisGlow2)"/>
+
+    <!-- Monument Angled Topographic Chevron Contour Lines -->
+    <g stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="1" fill="none">
+      <path d="M 40 0 L 82 195 L 44 345 L 70 440"/>
+      <path d="M 110 0 L 152 195 L 114 345 L 140 440"/>
+      <path d="M 180 0 L 222 195 L 184 345 L 210 440"/>
+      <path d="M 250 0 L 292 195 L 254 345 L 280 440"/>
+      <path d="M 320 0 L 362 195 L 324 345 L 350 440"/>
+      <path d="M 390 0 L 432 195 L 394 345 L 420 440"/>
+      <path d="M 460 0 L 502 195 L 464 345 L 490 440"/>
+      <path d="M 530 0 L 572 195 L 534 345 L 560 440"/>
+      <path d="M 600 0 L 642 195 L 604 345 L 630 440"/>
+      <path d="M 670 0 L 712 195 L 674 345 L 700 440"/>
+      <path d="M 740 0 L 782 195 L 744 345 L 770 440"/>
+      <path d="M 810 0 L 852 195 L 814 345 L 840 440"/>
+      <path d="M 880 0 L 922 195 L 884 345 L 910 440"/>
+      <path d="M 950 0 L 992 195 L 954 345 L 980 440"/>
+      <path d="M 1020 0 L 1062 195 L 1024 345 L 1050 440"/>
+      <path d="M 1090 0 L 1132 195 L 1094 345 L 1120 440"/>
+    </g>
+
+    <rect width="1200" height="440" fill="url(#vignette)" filter="url(#filmGrain)"/>
+
+    <!-- Subtle Editorial Top & Bottom Hairlines -->
+    <line x1="64" y1="68" x2="1116" y2="68" stroke="#EAE1CE" stroke-opacity="0.18" stroke-width="1"/>
+    <line x1="64" y1="364" x2="1116" y2="364" stroke="#EAE1CE" stroke-opacity="0.18" stroke-width="1"/>
+
+    <!-- Top Metadata Row -->
+    <circle cx="72" cy="44" r="4.5" fill="#E63B24"/>
+    <text x="88" y="48" fill="#EAE1CE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="2.2">ACTIVE · V1.2.0</text>
+    <text x="1116" y="48" text-anchor="end" fill="#8F877D" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="2">ANDROID · MACOS · WINDOWS · ZERO ADS · 100% OFFLINE</text>
+
+    <!-- Giant Monumental Wordmark -->
+    <text x="60" y="242" fill="#EAE1CE" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="168" font-weight="900" letter-spacing="-9">OSAI</text>
+
+    <!-- Right Editorial Index Column (Monument Composition) -->
+    <text x="720" y="132" fill="#8F877D" font-family="Georgia, 'Times New Roman', serif" font-size="14" font-style="italic">Sculpted for</text>
+    <text x="720" y="168" fill="#EAE1CE" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="26" font-weight="900" letter-spacing="-0.8">MOVIES &amp; CINEMA</text>
+    <text x="720" y="200" fill="#E63B24" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="26" font-weight="900" letter-spacing="-0.8">MULTI-MODE MIXER</text>
+    <text x="720" y="232" fill="#EAE1CE" fill-opacity="0.82" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="26" font-weight="900" letter-spacing="-0.8">10-BAND STUDIO EQ</text>
+    <text x="720" y="264" fill="#EAE1CE" fill-opacity="0.62" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="26" font-weight="900" letter-spacing="-0.8">CLEAR SOUND GUARD</text>
+
+    <!-- Bottom Editorial Serif Caption + Pill Tag -->
+    <text x="64" y="405" fill="#E63B24" font-family="Georgia, 'Times New Roman', serif" font-size="21">
+      Precision volume boost, multi-mode sound mixing &amp; studio EQ — with zero volume jumps.
+    </text>
+    <text x="1116" y="403" text-anchor="end" fill="#8F877D" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" letter-spacing="1.8">
+      HEADPHONES · EARPODS · SPEAKERS
+    </text>
+
+    <!-- Right Vertical Rotated Micro-Label -->
+    <text x="1164" y="220" text-anchor="middle" fill="#EAE1CE" fill-opacity="0.45" font-family="Georgia, 'Times New Roman', serif" font-size="11" transform="rotate(-90 1164 220)">
+      Zero volume jumps
+    </text>
+  </g>
+</svg>
