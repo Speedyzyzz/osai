@@ -110,6 +110,29 @@ object AudioStateStore {
         }
     }
 
+    fun applyQuickMix(context: Context, ids: List<String>) {
+        val presets = ids.mapNotNull { id -> SoundPresets.ALL.find { it.id == id } }
+        if (presets.isEmpty()) return
+        update(context) { cur ->
+            val blendedBands = List(10) { bandIdx ->
+                val vals = presets.map { it.bandsDb[bandIdx] }
+                val avg = vals.average().toFloat()
+                val peak = if (avg >= 0f) vals.maxOrNull() ?: 0f else vals.minOrNull() ?: 0f
+                ((avg * 0.55f) + (peak * 0.45f)).coerceIn(-12f, 12f)
+            }
+            // VOLUME-SAFE: never jump boostPercent
+            cur.copy(
+                isEnabled = true,
+                activePresetId = if (presets.size == 1) presets.first().id else "mix",
+                activePresetIds = presets.map { it.id }.toSet(),
+                bassPercent = presets.maxOf { it.bassPercent }.coerceIn(0f, 100f),
+                spatialPercent = presets.maxOf { it.spatialPercent }.coerceIn(0f, 100f),
+                bandsDb = blendedBands,
+                limiterThresholdDb = presets.minOf { it.limiterThresholdDb }
+            )
+        }
+    }
+
     fun update(context: Context, transform: (AudioUiState) -> AudioUiState) {
         _state.update(transform)
         val cur = _state.value
