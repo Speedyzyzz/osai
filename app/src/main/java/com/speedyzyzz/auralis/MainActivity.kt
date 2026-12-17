@@ -181,16 +181,10 @@ fun AuralisEditorialExperience() {
                     .height(640.dp)
                     .background(AuralisPalette.PitchBlack)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.hero_vinyl),
-                    contentDescription = "Obsidian vinyl turntable aesthetic",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            translationY = scrollState.value * 0.35f
-                            alpha = (1f - (scrollState.value / 900f)).coerceIn(0.25f, 1f)
-                        }
+                AuralisShaderBackground(
+                    modifier = Modifier.fillMaxSize(),
+                    speed = 0.3f,
+                    grain = 0.6f
                 )
 
                 Box(
@@ -538,7 +532,7 @@ fun AuralisEditorialExperience() {
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = "Tap any mode to turn it on — tap a second or third mode to mix them together seamlessly.",
+                        text = "Tap any mode to turn it on — tap a second or third mode to mix them together. Volume stays locked to your Gain slider.",
                         fontSize = 14.sp,
                         color = AuralisPalette.MutedGrey,
                         lineHeight = 20.sp

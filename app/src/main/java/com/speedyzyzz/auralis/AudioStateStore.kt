@@ -35,18 +35,10 @@ object AudioStateStore {
         if (initialized) return
         initialized = true
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("v110_gym_migrated", false)) {
-            val ep = SoundPresets.byId("earpods")
+        if (!prefs.getBoolean("v120_safe_vol_migrated", false)) {
             prefs.edit()
-                .putBoolean("v110_gym_migrated", true)
-                .putBoolean("enabled", true)
-                .putString("preset_id", ep.id)
-                .putString("preset_ids", ep.id)
-                .putFloat("boost", ep.boostPercent)
-                .putFloat("bass", ep.bassPercent)
-                .putFloat("spatial", ep.spatialPercent)
-                .putString("bands_db", ep.bandsDb.joinToString(","))
-                .putFloat("limiter_db", ep.limiterThresholdDb)
+                .putBoolean("v120_safe_vol_migrated", true)
+                .putFloat("boost", prefs.getFloat("boost", 25f).coerceAtMost(60f))
                 .apply()
         }
         val presetId = prefs.getString("preset_id", "earpods") ?: "earpods"
@@ -99,8 +91,8 @@ object AudioStateStore {
                 ((avg * 0.55f) + (peak * 0.45f)).coerceIn(-12f, 12f)
             }
 
-            // Preserve highest boost/bass/spatial from any selected mode in the mix
-            val blendedBoost = presets.maxOf { it.boostPercent }.coerceIn(0f, 200f)
+            // VOLUME-SAFE MODE SWITCHING: never jump or increase boostPercent when switching modes!
+            // Sound modes only sculpt EQ, Bass, 3D Spatial, and Guard ceiling; Gain stays user-controlled.
             val blendedBass = presets.maxOf { it.bassPercent }.coerceIn(0f, 100f)
             val blendedSpatial = presets.maxOf { it.spatialPercent }.coerceIn(0f, 100f)
             val safestLimiter = presets.minOf { it.limiterThresholdDb }
@@ -109,7 +101,7 @@ object AudioStateStore {
                 isEnabled = true,
                 activePresetId = if (presets.size == 1) presets.first().id else "mix",
                 activePresetIds = presets.map { it.id }.toSet(),
-                boostPercent = blendedBoost,
+                boostPercent = if (presetId == "flat") 0f else cur.boostPercent,
                 bassPercent = blendedBass,
                 spatialPercent = blendedSpatial,
                 bandsDb = blendedBands,

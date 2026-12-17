@@ -572,7 +572,6 @@ class AudioEngineService : Service() {
                         isEnabled = true,
                         activePresetId = earpods.id,
                         activePresetIds = setOf(earpods.id),
-                        boostPercent = earpods.boostPercent,
                         bassPercent = earpods.bassPercent,
                         spatialPercent = earpods.spatialPercent,
                         bandsDb = earpods.bandsDb,
