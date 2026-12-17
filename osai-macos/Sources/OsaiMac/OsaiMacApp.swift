@@ -518,26 +518,21 @@ struct MonumentOsaiView: View {
                     // BOTTOM ENGINE & MIX DOCK (UTILIZES LOWER STAGE SPACE CLEANLY)
                     // =================================================================
                     HStack(spacing: 14) {
-                        // Primary Engine Power Control (replaces removed left crimson rail)
+                        // Primary Engine Power Control (clean red when active, no dot)
                         Button(action: { vm.togglePower() }) {
-                            HStack(spacing: 10) {
-                                Circle()
-                                    .fill(vm.isEnabled ? MonumentColor.cream : MonumentColor.vermilion)
-                                    .frame(width: 9, height: 9)
-                                Text(vm.isEnabled ? "ACTIVE" : "ENABLE")
-                                    .font(.system(size: 11, weight: .black, design: .monospaced))
-                                    .tracking(1.0)
-                            }
-                            .foregroundColor(MonumentColor.cream)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 12)
-                            .background(vm.isEnabled ? MonumentColor.vermilion : Color.black.opacity(0.55))
-                            .overlay(
-                                Capsule()
-                                    .stroke(vm.isEnabled ? MonumentColor.vermilion : MonumentColor.hairline, lineWidth: 1)
-                            )
-                            .clipShape(Capsule())
-                            .contentShape(Capsule())
+                            Text(vm.isEnabled ? "ACTIVE" : "ENABLE")
+                                .font(.system(size: 11, weight: .black, design: .monospaced))
+                                .tracking(1.0)
+                                .foregroundColor(MonumentColor.cream)
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 12)
+                                .background(vm.isEnabled ? MonumentColor.vermilion : Color.black.opacity(0.55))
+                                .overlay(
+                                    Capsule()
+                                        .stroke(vm.isEnabled ? MonumentColor.vermilion : MonumentColor.hairline, lineWidth: 1)
+                                )
+                                .clipShape(Capsule())
+                                .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
 

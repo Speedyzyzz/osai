@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { ShieldCheck, Sliders, Volume2, Waves, Power, RotateCcw, ExternalLink } from "lucide-react";
+import { ShieldCheck, Sliders, Volume2, Waves, RotateCcw, ExternalLink } from "lucide-react";
 import Auralis from "@/components/ui/auralis";
+import { ParticleButton } from "@/components/ui/particle-button";
 import {
   CATEGORIES,
   FREQ_LABELS,
@@ -163,18 +164,18 @@ export default function App() {
                   {status.outputDevice}
                 </p>
               </div>
-              <button
+              <ParticleButton
+                variant="outline"
                 onClick={() => setEnabled((e) => !e)}
                 className={cn(
-                  "flex items-center gap-2 rounded-full border px-4 py-2 font-mono text-[11px] font-semibold tracking-wider transition",
+                  "rounded-full border px-4 py-2 font-mono text-[11px] font-semibold tracking-wider",
                   enabled
-                    ? "border-[#ef4444] bg-[#ef4444] text-white"
+                    ? "border-[#E63B24] bg-[#E63B24] text-white hover:bg-[#dc2626]"
                     : "border-white/25 bg-white/5 text-[#F1F0EE] hover:bg-white/10",
                 )}
               >
-                <Power className="h-3.5 w-3.5" />
-                {enabled ? "ACTIVE" : "STANDBY"}
-              </button>
+                {enabled ? "ACTIVE" : "ENABLE"}
+              </ParticleButton>
             </div>
 
             <div className="mt-6">
@@ -219,21 +220,23 @@ export default function App() {
               {[0, 50, 75, 100, 150, 200].map((step) => {
                 const sel = Math.abs(boostPercent - step) < 4;
                 return (
-                  <button
+                  <ParticleButton
                     key={step}
+                    variant="ghost"
+                    size="sm"
                     onClick={() => {
                       setBoostPercent(step);
                       if (step > 0) setEnabled(true);
                     }}
                     className={cn(
-                      "rounded-full border py-1.5 font-mono text-[10px] font-semibold transition",
+                      "rounded-full border py-1.5 font-mono text-[10px] font-semibold",
                       sel
-                        ? "border-black bg-black text-[#F1F0EE]"
-                        : "border-black/15 bg-transparent text-black hover:border-black/40",
+                        ? "border-black bg-black text-[#F1F0EE] hover:bg-black"
+                        : "border-black/15 bg-transparent text-black hover:border-black/40 hover:bg-black/5",
                     )}
                   >
                     {step}%
-                  </button>
+                  </ParticleButton>
                 );
               })}
             </div>
@@ -280,16 +283,17 @@ export default function App() {
           </div>
 
           {/* Clear Sound Guard Card */}
-          <button
+          <ParticleButton
+            variant="outline"
             onClick={() => setGuardEnabled((g) => !g)}
-            className="flex items-center justify-between gap-3 rounded-[24px] border border-white/15 bg-black/60 p-4 text-left backdrop-blur-xl transition hover:border-white/30"
+            className="flex h-auto w-full items-center justify-between gap-3 rounded-[24px] border border-white/15 bg-black/60 p-4 text-left backdrop-blur-xl hover:border-white/30"
           >
             <div>
               <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#F1F0EE]">
-                <ShieldCheck className="h-4 w-4 text-[#ef4444]" />
+                <ShieldCheck className="h-4 w-4 text-[#E63B24]" />
                 CLEAR SOUND GUARD
               </div>
-              <p className="mt-1 text-[11px] text-[#b0aeac]">
+              <p className="mt-1 whitespace-normal text-[11px] font-normal text-[#b0aeac]">
                 Stops crackling & distortion at loud volumes.
               </p>
             </div>
@@ -297,13 +301,13 @@ export default function App() {
               className={cn(
                 "shrink-0 rounded-full border px-3 py-1 font-mono text-[10px] font-semibold",
                 guardEnabled
-                  ? "border-[#ef4444] bg-[#ef4444] text-white"
+                  ? "border-[#E63B24] bg-[#E63B24] text-white"
                   : "border-white/20 text-white/60",
               )}
             >
-              {guardEnabled ? "ON ●" : "OFF ○"}
+              {guardEnabled ? "ON" : "OFF"}
             </span>
-          </button>
+          </ParticleButton>
 
           {/* Windows Equalizer APO Driver Status */}
           <div className="rounded-[22px] border border-white/10 bg-black/45 px-4 py-3 backdrop-blur-xl">
@@ -527,12 +531,14 @@ export default function App() {
                 <span className="font-mono text-[10px] text-black/60">
                   31HZ — 16KHZ • ±12 dB
                 </span>
-                <button
+                <ParticleButton
+                  variant="ghost"
+                  size="sm"
                   onClick={() => togglePreset("flat")}
-                  className="flex items-center gap-1.5 rounded-full border border-black px-3 py-1 font-mono text-[10px] font-semibold transition hover:bg-black hover:text-[#F1F0EE]"
+                  className="flex items-center gap-1.5 rounded-full border border-black px-3 py-1 font-mono text-[10px] font-semibold text-black hover:bg-black hover:text-[#F1F0EE]"
                 >
                   <RotateCcw className="h-3 w-3" /> RESET FLAT
-                </button>
+                </ParticleButton>
               </div>
             </div>
 

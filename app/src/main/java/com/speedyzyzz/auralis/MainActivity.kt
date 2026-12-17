@@ -15,6 +15,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,8 +51,10 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,9 +62,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -70,11 +78,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.random.Random
 
 /**
- * Monumental Editorial Palette (Matches Osai macOS 1:1 — Monument × Auralis Crimson Grain)
+ * Simple, Ultra-Clean Monumental Editorial Palette (Matches Osai macOS 1:1)
  */
 object MonumentPalette {
     val PitchBlack = Color(0xFF070707)
@@ -82,7 +92,7 @@ object MonumentPalette {
     val Cream = Color(0xFFEAE1CE)
     val Muted = Color(0xFF8F877D)
     val ContourLine = Color(0x11FFFFFF)
-    val Hairline = Color(0x2EEAE1CE)
+    val Hairline = Color(0x2AEAE1CE)
     val CardDark = Color(0x78000000)
     val CardActive = Color(0x9E000000)
 }
@@ -125,7 +135,7 @@ private val MOBILE_FAQS = listOf(
         id = "mixes",
         tag = "03 · BEST MIXES",
         question = "Which Mode Mixes sound best (and what to avoid)?",
-        answer = "Stick to 2–3 complementary modes:\n• Movies: CINEMA + VOCAL / PODCAST\n• Wired Earbuds / Gym: EARPODS TUNE + DEEP BASS\n• Overhead Headphones: CRYSTAL CLEAR + 3D SPATIAL\n• Bathroom Speaker: SHOWER solo (3D 0%)\nAvoid stacking 5+ opposite modes — opposite EQ curves cancel each other out and flatten the sound.",
+        answer = "Stick to 2–3 complementary modes:\n• Movies: CINEMA + VOCAL / PODCAST\n• Wired Earbuds / Gym: EARPODS TUNE + DEEP BASS\n• Overhead Headphones: CRYSTAL CLEAR + 3D SPATIAL\n• Bathroom Speaker: SHOWER solo (3D 0%)\nAvoid stacking 5+ opposite modes — opposite EQ curves cancel each other out.",
         quickMixLabel = "TRY MOVIE MIX",
         quickMixIds = listOf("cinema", "vocal_podcast")
     ),
@@ -144,6 +154,89 @@ private val MOBILE_FAQS = listOf(
         answer = "Clear Sound Guard watches every loud peak in real time so your music stays loud, warm, and crisp without crackling. Switching or mixing modes NEVER increases your Manual Gain slider, protecting your ears from sudden loud spikes."
     )
 )
+
+/**
+ * Native Jetpack Compose ParticleButton (6-particle burst + scale-95 press feedback).
+ * Preserves each button's own label and triggers real actions on tap.
+ */
+@Composable
+private fun ParticleButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
+    backgroundColor: Color = MonumentPalette.CardDark,
+    borderColor: Color = MonumentPalette.Hairline,
+    particleColor: Color = MonumentPalette.Cream,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    content: @Composable () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    var burstId by remember { mutableIntStateOf(0) }
+    var pressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = tween(100),
+        label = "btnScale"
+    )
+    val progress = remember { Animatable(0f) }
+    val seeds = remember(burstId) {
+        List(6) { i ->
+            val dir = if (i % 2 == 0) -1f else 1f
+            Offset(
+                x = dir * (Random.nextFloat() * 64f + 22f),
+                y = -(Random.nextFloat() * 64f + 24f)
+            )
+        }
+    }
+
+    LaunchedEffect(burstId) {
+        if (burstId > 0) {
+            pressed = true
+            progress.snapTo(0f)
+            progress.animateTo(1f, animationSpec = tween(550, easing = FastOutSlowInEasing))
+            delay(60)
+            pressed = false
+        }
+    }
+
+    Box(
+        modifier = modifier.scale(scale),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .clip(shape)
+                .background(backgroundColor)
+                .border(1.dp, borderColor, shape)
+                .clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    burstId++
+                    onClick()
+                }
+                .padding(contentPadding)
+        ) {
+            content()
+        }
+
+        if (burstId > 0 && progress.value > 0f && progress.value < 1f) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val p = progress.value
+                val alpha = (1f - p).coerceIn(0f, 1f)
+                val radius = (if (p < 0.35f) (p / 0.35f) else (1f - (p - 0.35f) / 0.65f)).coerceIn(0f, 1f) * 5.5f
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                seeds.forEach { target ->
+                    drawCircle(
+                        color = particleColor.copy(alpha = alpha),
+                        radius = radius,
+                        center = Offset(cx + target.x * p, cy + target.y * p)
+                    )
+                }
+            }
+        }
+    }
+}
 
 class MainActivity : ComponentActivity() {
     private val notifPermissionLauncher = registerForActivityResult(
@@ -211,7 +304,6 @@ private fun MonumentChevronLines(modifier: Modifier = Modifier) {
 @Composable
 fun MonumentOsaiMobileApp() {
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
     val state by AudioStateStore.state.collectAsState()
 
     var activeSection by rememberSaveable { mutableStateOf(OsaiSection.MODES) }
@@ -226,13 +318,6 @@ fun MonumentOsaiMobileApp() {
     val activePresets = remember(state.activePresetIds) {
         SoundPresets.ALL.filter { state.activePresetIds.contains(it.id) }
     }
-    val activeSubtitle = remember(activePresets) {
-        when {
-            activePresets.isEmpty() -> "Custom 10-band studio frequency curve sculpted to your ears."
-            activePresets.size == 1 -> activePresets.first().subtitle
-            else -> "Blending ${activePresets.size} sound profiles seamlessly — your volume stays locked."
-        }
-    }
     val gainDb = (state.boostPercent / 200f) * 36.0f
 
     Box(
@@ -240,7 +325,7 @@ fun MonumentOsaiMobileApp() {
             .fillMaxSize()
             .background(MonumentPalette.PitchBlack)
     ) {
-        // 1. Live GPU AGSL Auralis Crimson Atmospheric Grain Shader (Zero Static Photos)
+        // 1. Live GPU AGSL Auralis Crimson Grain Shader
         AuralisShaderBackground(
             modifier = Modifier.fillMaxSize(),
             speed = 0.3f,
@@ -250,7 +335,7 @@ fun MonumentOsaiMobileApp() {
         // 2. Monument Angled Topographic Chevron Contour Lines
         MonumentChevronLines(modifier = Modifier.fillMaxSize())
 
-        // 3. MONUMENTAL EDITORIAL SHELL (HEADER + STAGE + BOTTOM DOCK)
+        // 3. ULTRA-SIMPLE MONUMENTAL SHELL (HEADER + STAGE + CLEAN BOTTOM BAR)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -258,9 +343,7 @@ fun MonumentOsaiMobileApp() {
                 .navigationBarsPadding()
                 .padding(horizontal = 18.dp, vertical = 12.dp)
         ) {
-            // =================================================================
-            // TOP MONUMENTAL HEADER
-            // =================================================================
+            // Simple Top Header: OSAI + Output Device
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -268,37 +351,28 @@ fun MonumentOsaiMobileApp() {
             ) {
                 Text(
                     text = "OSAI",
-                    fontSize = 54.sp,
+                    fontSize = 50.sp,
                     fontWeight = FontWeight.Black,
-                    letterSpacing = (-3.0).sp,
-                    lineHeight = 52.sp,
+                    letterSpacing = (-2.8).sp,
+                    lineHeight = 48.sp,
                     color = MonumentPalette.Cream
                 )
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = state.outputDeviceLabel,
-                        fontSize = 9.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.0.sp,
-                        color = MonumentPalette.Muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "GAIN +${state.boostPercent.roundToInt()}% (${String.format("+%.1f", gainDb)} dB)",
-                        fontSize = 10.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = MonumentPalette.Vermilion
-                    )
-                }
+                Text(
+                    text = state.outputDeviceLabel,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.0.sp,
+                    color = MonumentPalette.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Explore Navigation Strip (MODES · GAIN · EQ · GUARD · FAQ)
+            // Clean Navigation Tabs (MODES · GAIN · EQ · GUARD · FAQ)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -310,15 +384,12 @@ fun MonumentOsaiMobileApp() {
                     val selected = activeSection == sec
                     Text(
                         text = sec.label,
-                        fontSize = 17.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = (-0.5).sp,
+                        letterSpacing = (-0.4).sp,
                         color = if (selected) MonumentPalette.Cream else MonumentPalette.Muted.copy(alpha = 0.65f),
                         modifier = Modifier
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                activeSection = sec
-                            }
+                            .clickable { activeSection = sec }
                             .padding(vertical = 4.dp)
                     )
                 }
@@ -327,12 +398,10 @@ fun MonumentOsaiMobileApp() {
             HorizontalDivider(
                 color = MonumentPalette.Hairline,
                 thickness = 1.dp,
-                modifier = Modifier.padding(vertical = 12.dp)
+                modifier = Modifier.padding(vertical = 10.dp)
             )
 
-            // =================================================================
-            // DYNAMIC CENTER STAGE
-            // =================================================================
+            // Main Stage
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -344,7 +413,6 @@ fun MonumentOsaiMobileApp() {
                         selectedCategory = selectedCategory,
                         onSelectCategory = { selectedCategory = it },
                         onTogglePreset = { presetId ->
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             AudioStateStore.togglePresetInMix(context, presetId)
                             AudioEngineService.sync(context)
                         }
@@ -368,7 +436,6 @@ fun MonumentOsaiMobileApp() {
                     OsaiSection.EQ -> MobileEqStage(
                         state = state,
                         onAdjustBand = { idx, delta ->
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             AudioStateStore.update(context) { cur ->
                                 val next = cur.bandsDb.toMutableList()
                                 next[idx] = (next[idx] + delta).coerceIn(-12f, 12f)
@@ -382,7 +449,6 @@ fun MonumentOsaiMobileApp() {
                             AudioEngineService.sync(context)
                         },
                         onResetFlat = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             AudioStateStore.togglePresetInMix(context, "flat")
                             AudioEngineService.sync(context)
                         }
@@ -391,12 +457,10 @@ fun MonumentOsaiMobileApp() {
                         state = state,
                         pocketGuardActive = pocketGuardActive,
                         onToggleGuard = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             AudioStateStore.update(context) { it.copy(limiterEnabled = !it.limiterEnabled) }
                             AudioEngineService.sync(context)
                         },
                         onRequestPocketGuard = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             pocketGuardActive = powerManager.isIgnoringBatteryOptimizations(context.packageName)
                             if (!pocketGuardActive) {
                                 try {
@@ -411,11 +475,9 @@ fun MonumentOsaiMobileApp() {
                     OsaiSection.FAQ -> MobileFaqStage(
                         expandedFaqId = expandedFaqId,
                         onToggleFaq = { id ->
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             expandedFaqId = if (expandedFaqId == id) null else id
                         },
                         onApplyQuickMix = { ids ->
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             AudioStateStore.applyQuickMix(context, ids)
                             AudioEngineService.sync(context)
                         }
@@ -425,9 +487,7 @@ fun MonumentOsaiMobileApp() {
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // =================================================================
-            // BOTTOM ACTIVE & MIX DOCK (MATCHES MACOS DOCK)
-            // =================================================================
+            // SIMPLE BOTTOM BAR: RED ACTIVE BUTTON (NO DOT) + MIX CHIPS + GUARD
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -438,34 +498,20 @@ fun MonumentOsaiMobileApp() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Primary Power Pill: ACTIVE / ENABLE
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (state.isEnabled) MonumentPalette.Vermilion else Color(0x88000000))
-                        .border(
-                            1.dp,
-                            if (state.isEnabled) MonumentPalette.Vermilion else MonumentPalette.Hairline,
-                            CircleShape
-                        )
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            AudioStateStore.update(context) { it.copy(isEnabled = !it.isEnabled) }
-                            AudioEngineService.sync(context)
-                        }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                // Clean Red ACTIVE Button — NO DOT!
+                ParticleButton(
+                    onClick = {
+                        AudioStateStore.update(context) { it.copy(isEnabled = !it.isEnabled) }
+                        AudioEngineService.sync(context)
+                    },
+                    backgroundColor = if (state.isEnabled) MonumentPalette.Vermilion else Color(0x88000000),
+                    borderColor = if (state.isEnabled) MonumentPalette.Vermilion else MonumentPalette.Hairline,
+                    particleColor = MonumentPalette.Cream,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(if (state.isEnabled) MonumentPalette.Cream else MonumentPalette.Vermilion)
-                    )
                     Text(
                         text = if (state.isEnabled) "ACTIVE" else "ENABLE",
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 0.8.sp,
@@ -473,7 +519,7 @@ fun MonumentOsaiMobileApp() {
                     )
                 }
 
-                // Scrollable Interactive Active Mix Chips
+                // Active Mix Chips
                 Row(
                     modifier = Modifier
                         .weight(1f)
@@ -483,7 +529,7 @@ fun MonumentOsaiMobileApp() {
                 ) {
                     if (activePresets.isEmpty()) {
                         Text(
-                            text = "CUSTOM CURVE",
+                            text = "CUSTOM",
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
@@ -495,99 +541,87 @@ fun MonumentOsaiMobileApp() {
                         )
                     } else {
                         activePresets.forEach { preset ->
-                            Row(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Color(0x88000000))
-                                    .border(1.dp, MonumentPalette.Hairline, CircleShape)
-                                    .clickable {
-                                        if (state.activePresetIds.size > 1) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            AudioStateStore.togglePresetInMix(context, preset.id)
-                                            AudioEngineService.sync(context)
-                                        }
+                            ParticleButton(
+                                onClick = {
+                                    if (state.activePresetIds.size > 1) {
+                                        AudioStateStore.togglePresetInMix(context, preset.id)
+                                        AudioEngineService.sync(context)
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                },
+                                backgroundColor = Color(0x88000000),
+                                borderColor = MonumentPalette.Hairline,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
                             ) {
-                                Text(
-                                    text = preset.name,
-                                    fontSize = 10.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
-                                    color = MonumentPalette.Cream
-                                )
-                                if (state.activePresetIds.size > 1) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
                                     Text(
-                                        text = "×",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MonumentPalette.Vermilion
+                                        text = preset.name,
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Black,
+                                        color = MonumentPalette.Cream
                                     )
+                                    if (state.activePresetIds.size > 1) {
+                                        Text(
+                                            text = "×",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MonumentPalette.Vermilion
+                                        )
+                                    }
                                 }
                             }
                         }
                         if (state.activePresetIds.size > 1) {
-                            Text(
-                                text = "CLEAR",
-                                fontSize = 9.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                color = MonumentPalette.Muted,
-                                modifier = Modifier
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        AudioStateStore.togglePresetInMix(context, "flat")
-                                        AudioEngineService.sync(context)
-                                    }
-                                    .padding(horizontal = 6.dp, vertical = 6.dp)
-                            )
+                            ParticleButton(
+                                onClick = {
+                                    AudioStateStore.togglePresetInMix(context, "flat")
+                                    AudioEngineService.sync(context)
+                                },
+                                backgroundColor = Color.Transparent,
+                                borderColor = Color.Transparent,
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "CLEAR",
+                                    fontSize = 9.5.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MonumentPalette.Muted
+                                )
+                            }
                         }
                     }
                 }
 
-                // Quick Clear Sound Guard Toggle
-                Text(
-                    text = if (state.limiterEnabled) "GUARD ●" else "GUARD ○",
-                    fontSize = 9.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    color = if (state.limiterEnabled) MonumentPalette.PitchBlack else MonumentPalette.Muted,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (state.limiterEnabled) MonumentPalette.Cream else Color(0x88000000))
-                        .border(
-                            1.dp,
-                            if (state.limiterEnabled) MonumentPalette.Cream else MonumentPalette.Hairline,
-                            CircleShape
-                        )
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            AudioStateStore.update(context) { it.copy(limiterEnabled = !it.limiterEnabled) }
-                            AudioEngineService.sync(context)
-                        }
-                        .padding(horizontal = 10.dp, vertical = 8.dp)
-                )
+                // Clean GUARD Button (no dot)
+                ParticleButton(
+                    onClick = {
+                        AudioStateStore.update(context) { it.copy(limiterEnabled = !it.limiterEnabled) }
+                        AudioEngineService.sync(context)
+                    },
+                    backgroundColor = if (state.limiterEnabled) MonumentPalette.Cream else Color(0x88000000),
+                    borderColor = if (state.limiterEnabled) MonumentPalette.Cream else MonumentPalette.Hairline,
+                    particleColor = MonumentPalette.Vermilion,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        text = if (state.limiterEnabled) "GUARD" else "GUARD OFF",
+                        fontSize = 9.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Black,
+                        color = if (state.limiterEnabled) MonumentPalette.PitchBlack else MonumentPalette.Muted
+                    )
+                }
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Editorial Serif Caption Footer
-            Text(
-                text = activeSubtitle,
-                fontSize = 13.sp,
-                fontFamily = FontFamily.Serif,
-                color = MonumentPalette.Vermilion,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
 
 // =============================================================================
-// STAGE 1: MONUMENTAL SOUND MODES (MULTI-MODE MIXER — ZERO VOLUME JUMP)
+// STAGE 1: SIMPLE SOUND MODES (MULTI-MODE MIXER — ZERO VOLUME JUMP)
 // =============================================================================
 @Composable
 private fun MobileModesStage(
@@ -609,65 +643,39 @@ private fun MobileModesStage(
             PresetCategory.entries.forEach { cat ->
                 val selected = cat == selectedCategory
                 val activeCount = SoundPresets.byCategory(cat).count { state.activePresetIds.contains(it.id) }
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (selected) MonumentPalette.Cream else MonumentPalette.CardDark)
-                        .border(
-                            1.dp,
-                            if (selected) MonumentPalette.Cream else MonumentPalette.Hairline,
-                            CircleShape
-                        )
-                        .clickable { onSelectCategory(cat) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ParticleButton(
+                    onClick = { onSelectCategory(cat) },
+                    backgroundColor = if (selected) MonumentPalette.Cream else MonumentPalette.CardDark,
+                    borderColor = if (selected) MonumentPalette.Cream else MonumentPalette.Hairline,
+                    particleColor = MonumentPalette.Vermilion,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
-                    Text(
-                        text = cat.shortLabel,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
-                        color = if (selected) MonumentPalette.PitchBlack else MonumentPalette.Cream
-                    )
-                    if (activeCount > 0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         Text(
-                            text = "($activeCount)",
-                            fontSize = 10.sp,
+                            text = cat.shortLabel,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = MonumentPalette.Vermilion
+                            fontWeight = FontWeight.Black,
+                            color = if (selected) MonumentPalette.PitchBlack else MonumentPalette.Cream
                         )
+                        if (activeCount > 0) {
+                            Text(
+                                text = "($activeCount)",
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = MonumentPalette.Vermilion
+                            )
+                        }
                     }
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = selectedCategory.fullTitle.uppercase(),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = (-0.8).sp,
-                color = MonumentPalette.Vermilion
-            )
-            Text(
-                text = "TAP 2+ TO MIX",
-                fontSize = 9.5.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.0.sp,
-                color = MonumentPalette.Muted
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -676,62 +684,43 @@ private fun MobileModesStage(
         ) {
             items(presets, key = { it.id }) { preset ->
                 val isActive = state.activePresetIds.contains(preset.id)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (isActive) MonumentPalette.Vermilion else MonumentPalette.CardDark)
-                        .border(
-                            1.dp,
-                            if (isActive) MonumentPalette.Vermilion else MonumentPalette.Hairline,
-                            RoundedCornerShape(20.dp)
-                        )
-                        .clickable { onTogglePreset(preset.id) }
-                        .padding(16.dp)
+                ParticleButton(
+                    onClick = { onTogglePreset(preset.id) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    backgroundColor = if (isActive) MonumentPalette.Vermilion else MonumentPalette.CardDark,
+                    borderColor = if (isActive) MonumentPalette.Vermilion else MonumentPalette.Hairline,
+                    particleColor = if (isActive) MonumentPalette.Cream else MonumentPalette.Vermilion,
+                    contentPadding = PaddingValues(16.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = preset.name,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-0.4).sp,
+                                color = if (isActive) MonumentPalette.PitchBlack else MonumentPalette.Cream
+                            )
+                            Text(
+                                text = if (isActive) "IN MIX" else "+ ADD",
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isActive) MonumentPalette.PitchBlack else MonumentPalette.Vermilion
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = preset.name,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = (-0.4).sp,
-                            color = if (isActive) MonumentPalette.PitchBlack else MonumentPalette.Cream
-                        )
-                        Text(
-                            text = if (isActive) "IN MIX ●" else "+ ADD",
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isActive) MonumentPalette.PitchBlack else MonumentPalette.Vermilion
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = preset.subtitle,
-                        fontSize = 13.sp,
-                        fontFamily = FontFamily.Serif,
-                        lineHeight = 18.sp,
-                        color = if (isActive) MonumentPalette.PitchBlack.copy(alpha = 0.85f) else MonumentPalette.Cream.copy(alpha = 0.72f)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text(
-                            text = "BASS ${preset.bassPercent.roundToInt()}%",
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isActive) MonumentPalette.PitchBlack.copy(alpha = 0.75f) else MonumentPalette.Muted
-                        )
-                        Text(
-                            text = "3D ${preset.spatialPercent.roundToInt()}%",
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isActive) MonumentPalette.PitchBlack.copy(alpha = 0.75f) else MonumentPalette.Muted
+                            text = preset.subtitle,
+                            fontSize = 13.sp,
+                            fontFamily = FontFamily.Serif,
+                            lineHeight = 18.sp,
+                            color = if (isActive) MonumentPalette.PitchBlack.copy(alpha = 0.85f) else MonumentPalette.Cream.copy(alpha = 0.72f)
                         )
                     }
                 }
@@ -763,15 +752,15 @@ private fun MobileGainStage(
         ) {
             Text(
                 text = "+${state.boostPercent.roundToInt()}%",
-                fontSize = 68.sp,
+                fontSize = 66.sp,
                 fontWeight = FontWeight.Black,
                 letterSpacing = (-3.0).sp,
-                lineHeight = 68.sp,
+                lineHeight = 66.sp,
                 color = MonumentPalette.Cream
             )
             Text(
-                text = String.format("+%.1f dB MANUAL", gainDb),
-                fontSize = 12.sp,
+                text = String.format("+%.1f dB", gainDb),
+                fontSize = 13.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 color = MonumentPalette.Vermilion,
@@ -790,26 +779,19 @@ private fun MobileGainStage(
             )
         )
 
-        // Full Pill Step Buttons (100% full-surface clickable)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             listOf(0f, 25f, 50f, 75f, 100f, 150f, 200f).forEach { step ->
                 val sel = abs(state.boostPercent - step) < 4f
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(CircleShape)
-                        .background(if (sel) MonumentPalette.Cream else MonumentPalette.CardDark)
-                        .border(
-                            1.dp,
-                            if (sel) MonumentPalette.Cream else MonumentPalette.Hairline,
-                            CircleShape
-                        )
-                        .clickable { onSetBoost(step) }
-                        .padding(vertical = 10.dp)
+                ParticleButton(
+                    onClick = { onSetBoost(step) },
+                    modifier = Modifier.weight(1f),
+                    backgroundColor = if (sel) MonumentPalette.Cream else MonumentPalette.CardDark,
+                    borderColor = if (sel) MonumentPalette.Cream else MonumentPalette.Hairline,
+                    particleColor = MonumentPalette.Vermilion,
+                    contentPadding = PaddingValues(vertical = 10.dp)
                 ) {
                     Text(
                         text = "${step.roundToInt()}%",
@@ -824,26 +806,13 @@ private fun MobileGainStage(
 
         HorizontalDivider(color = MonumentPalette.Hairline, thickness = 1.dp)
 
-        // Bass Boost
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = "BASS BOOST",
-                    fontSize = 11.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    color = MonumentPalette.Cream
-                )
-                Text(
-                    text = "${state.bassPercent.roundToInt()}%",
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = MonumentPalette.Vermilion
-                )
+                Text("BASS BOOST", fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = MonumentPalette.Cream)
+                Text("${state.bassPercent.roundToInt()}%", fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = MonumentPalette.Vermilion)
             }
             Slider(
                 value = state.bassPercent,
@@ -857,26 +826,13 @@ private fun MobileGainStage(
             )
         }
 
-        // 3D Surround
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = "3D THEATER SURROUND",
-                    fontSize = 11.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    color = MonumentPalette.Cream
-                )
-                Text(
-                    text = "${state.spatialPercent.roundToInt()}%",
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = MonumentPalette.Vermilion
-                )
+                Text("3D SURROUND", fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = MonumentPalette.Cream)
+                Text("${state.spatialPercent.roundToInt()}%", fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = MonumentPalette.Vermilion)
             }
             Slider(
                 value = state.spatialPercent,
@@ -903,7 +859,7 @@ private fun MobileEqStage(
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -911,43 +867,39 @@ private fun MobileEqStage(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "10-BAND STUDIO EQ",
+                text = "10-BAND EQ",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Black,
                 letterSpacing = (-0.8).sp,
                 color = MonumentPalette.Vermilion
             )
-            Text(
-                text = "RESET FLAT ○",
-                fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                color = MonumentPalette.Cream,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .border(1.dp, MonumentPalette.Cream, CircleShape)
-                    .clickable { onResetFlat() }
-                    .padding(horizontal = 12.dp, vertical = 7.dp)
-            )
+            ParticleButton(
+                onClick = onResetFlat,
+                backgroundColor = Color.Transparent,
+                borderColor = MonumentPalette.Cream,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = "RESET FLAT",
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    color = MonumentPalette.Cream
+                )
+            }
         }
 
-        // Live Spline Curve
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(110.dp)
+                .height(104.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(MonumentPalette.CardActive)
                 .border(1.dp, MonumentPalette.Hairline, RoundedCornerShape(20.dp))
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             val midY = size.height / 2f
-            drawLine(
-                color = MonumentPalette.Hairline,
-                start = Offset(0f, midY),
-                end = Offset(size.width, midY),
-                strokeWidth = 2f
-            )
+            drawLine(MonumentPalette.Hairline, Offset(0f, midY), Offset(size.width, midY), strokeWidth = 2f)
             if (state.bandsDb.size >= 2) {
                 val stepX = size.width / (state.bandsDb.size - 1)
                 val pts = state.bandsDb.mapIndexed { i, db ->
@@ -961,19 +913,14 @@ private fun MobileEqStage(
                         cubicTo(cx, pts[i].y, cx, pts[i + 1].y, pts[i + 1].x, pts[i + 1].y)
                     }
                 }
-                drawPath(
-                    path = path,
-                    color = MonumentPalette.Cream,
-                    style = Stroke(width = 5f, cap = StrokeCap.Round)
-                )
+                drawPath(path, MonumentPalette.Cream, style = Stroke(width = 5f, cap = StrokeCap.Round))
                 pts.forEach { pt ->
-                    drawCircle(color = MonumentPalette.Vermilion, radius = 9f, center = pt)
-                    drawCircle(color = MonumentPalette.Cream, radius = 4f, center = pt)
+                    drawCircle(MonumentPalette.Vermilion, radius = 9f, center = pt)
+                    drawCircle(MonumentPalette.Cream, radius = 4f, center = pt)
                 }
             }
         }
 
-        // 2 Rows of 5 Bands (large, thumb-friendly + / - circles)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1004,23 +951,21 @@ private fun MobileEqStage(
                                 fontWeight = FontWeight.Bold,
                                 color = if (db != 0f) MonumentPalette.Vermilion else MonumentPalette.Cream
                             )
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0x1CFFFFFF))
-                                    .clickable { onAdjustBand(idx, 1f) }
+                            ParticleButton(
+                                onClick = { onAdjustBand(idx, 1f) },
+                                modifier = Modifier.size(34.dp),
+                                backgroundColor = Color(0x1CFFFFFF),
+                                borderColor = Color.Transparent,
+                                contentPadding = PaddingValues(0.dp)
                             ) {
                                 Text("+", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MonumentPalette.Cream)
                             }
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0x1CFFFFFF))
-                                    .clickable { onAdjustBand(idx, -1f) }
+                            ParticleButton(
+                                onClick = { onAdjustBand(idx, -1f) },
+                                modifier = Modifier.size(34.dp),
+                                backgroundColor = Color(0x1CFFFFFF),
+                                borderColor = Color.Transparent,
+                                contentPadding = PaddingValues(0.dp)
                             ) {
                                 Text("−", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MonumentPalette.Cream)
                             }
@@ -1057,90 +1002,70 @@ private fun MobileGuardStage(
     ) {
         Text(
             text = "KEEP THE AUDIO\nCLEAN.",
-            fontSize = 40.sp,
+            fontSize = 38.sp,
             fontWeight = FontWeight.Black,
-            letterSpacing = (-1.6).sp,
-            lineHeight = 42.sp,
+            letterSpacing = (-1.5).sp,
+            lineHeight = 40.sp,
             color = MonumentPalette.Vermilion
         )
 
         Text(
             text = "Clear Sound Guard watches every peak in real time so your movies and music stay loud, warm, and crisp — never harsh or crackling.",
-            fontSize = 16.sp,
+            fontSize = 15.5.sp,
             fontFamily = FontFamily.Serif,
-            lineHeight = 23.sp,
+            lineHeight = 22.sp,
             color = MonumentPalette.Cream.copy(alpha = 0.85f)
         )
 
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(if (state.limiterEnabled) MonumentPalette.Cream else Color.Transparent)
-                .border(1.5.dp, MonumentPalette.Cream, CircleShape)
-                .clickable { onToggleGuard() }
-                .padding(horizontal = 22.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ParticleButton(
+            onClick = onToggleGuard,
+            backgroundColor = if (state.limiterEnabled) MonumentPalette.Cream else Color.Transparent,
+            borderColor = MonumentPalette.Cream,
+            particleColor = MonumentPalette.Vermilion,
+            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp)
         ) {
             Text(
-                text = if (state.limiterEnabled) "CLEAR SOUND GUARD IS ON" else "CLEAR SOUND GUARD IS OFF",
+                text = if (state.limiterEnabled) "CLEAR SOUND GUARD ON" else "CLEAR SOUND GUARD OFF",
                 fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Black,
-                color = if (state.limiterEnabled) MonumentPalette.PitchBlack else MonumentPalette.Cream
-            )
-            Text(
-                text = if (state.limiterEnabled) "●" else "○",
-                fontSize = 13.sp,
                 color = if (state.limiterEnabled) MonumentPalette.PitchBlack else MonumentPalette.Cream
             )
         }
 
         HorizontalDivider(color = MonumentPalette.Hairline, thickness = 1.dp)
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(MonumentPalette.CardDark)
-                .border(1.dp, MonumentPalette.Hairline, RoundedCornerShape(20.dp))
-                .clickable { onRequestPocketGuard() }
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ParticleButton(
+            onClick = onRequestPocketGuard,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            backgroundColor = MonumentPalette.CardDark,
+            borderColor = MonumentPalette.Hairline,
+            contentPadding = PaddingValues(16.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("POCKET & GYM GUARD", fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = MonumentPalette.Cream)
+                    Text(if (pocketGuardActive) "ACTIVE" else "ENABLE →", fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = MonumentPalette.Vermilion)
+                }
                 Text(
-                    text = "POCKET & GYM GUARD",
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    color = MonumentPalette.Cream
-                )
-                Text(
-                    text = if (pocketGuardActive) "ACTIVE ●" else "ENABLE →",
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = MonumentPalette.Vermilion
+                    text = "Prevents Android from putting Osai to sleep when your phone screen is locked in your pocket.",
+                    fontSize = 13.sp,
+                    fontFamily = FontFamily.Serif,
+                    lineHeight = 18.sp,
+                    color = MonumentPalette.Cream.copy(alpha = 0.72f)
                 )
             }
-            Text(
-                text = "Prevents Android from putting Osai to sleep when your phone screen is locked in your pocket.",
-                fontSize = 13.sp,
-                fontFamily = FontFamily.Serif,
-                lineHeight = 18.sp,
-                color = MonumentPalette.Cream.copy(alpha = 0.72f)
-            )
         }
     }
 }
 
 // =============================================================================
-// STAGE 5: FAQ & SOUND GUIDE (OVERHEAD · WIRED · MIXES · SHOWER)
+// STAGE 5: FAQ & SOUND GUIDE
 // =============================================================================
 @Composable
 private fun MobileFaqStage(
@@ -1185,30 +1110,12 @@ private fun MobileFaqStage(
                         verticalAlignment = Alignment.Top
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = item.tag,
-                                fontSize = 9.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                color = MonumentPalette.Vermilion
-                            )
+                            Text(item.tag, fontSize = 9.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = MonumentPalette.Vermilion)
                             Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = item.question,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = (-0.2).sp,
-                                color = MonumentPalette.Cream
-                            )
+                            Text(item.question, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.2).sp, color = MonumentPalette.Cream)
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = if (isOpen) "−" else "+",
-                            fontSize = 18.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isOpen) MonumentPalette.Vermilion else MonumentPalette.Muted
-                        )
+                        Text(if (isOpen) "−" else "+", fontSize = 18.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = if (isOpen) MonumentPalette.Vermilion else MonumentPalette.Muted)
                     }
 
                     if (isOpen) {
@@ -1220,18 +1127,21 @@ private fun MobileFaqStage(
                             color = MonumentPalette.Cream.copy(alpha = 0.85f)
                         )
                         if (item.quickMixLabel != null && item.quickMixIds != null) {
-                            Text(
-                                text = "${item.quickMixLabel} →",
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                color = MonumentPalette.PitchBlack,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(MonumentPalette.Cream)
-                                    .clickable { onApplyQuickMix(item.quickMixIds) }
-                                    .padding(horizontal = 14.dp, vertical = 8.dp)
-                            )
+                            ParticleButton(
+                                onClick = { onApplyQuickMix(item.quickMixIds) },
+                                backgroundColor = MonumentPalette.Cream,
+                                borderColor = MonumentPalette.Cream,
+                                particleColor = MonumentPalette.Vermilion,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "${item.quickMixLabel} →",
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Black,
+                                    color = MonumentPalette.PitchBlack
+                                )
+                            }
                         }
                     }
                 }
