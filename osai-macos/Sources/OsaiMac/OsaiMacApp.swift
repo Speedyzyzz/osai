@@ -379,7 +379,7 @@ struct MonumentOsaiView: View {
                                         Circle()
                                             .fill(vm.isEnabled ? MonumentColor.vermilion : MonumentColor.muted)
                                             .frame(width: 8, height: 8)
-                                        Text(vm.isEnabled ? "AUDIO ENGINE ACTIVE" : "ENGINE STANDBY — CLICK TO ENABLE")
+                                        Text(vm.isEnabled ? "ACTIVE" : "STANDBY — CLICK TO ENABLE")
                                             .font(.system(size: 11, weight: .bold, design: .monospaced))
                                             .tracking(1.0)
                                             .foregroundColor(vm.isEnabled ? MonumentColor.cream : MonumentColor.muted)
@@ -516,7 +516,7 @@ struct MonumentOsaiView: View {
                                 Circle()
                                     .fill(vm.isEnabled ? MonumentColor.cream : MonumentColor.vermilion)
                                     .frame(width: 9, height: 9)
-                                Text(vm.isEnabled ? "ENGINE ACTIVE" : "START ENGINE")
+                                Text(vm.isEnabled ? "ACTIVE" : "ENABLE")
                                     .font(.system(size: 11, weight: .black, design: .monospaced))
                                     .tracking(1.0)
                             }
