@@ -5,17 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.hardware.usb.UsbManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.media.AudioPlaybackConfiguration
-import android.media.audiofx.AudioEffect
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Virtualizer
@@ -31,15 +26,26 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 
+/**
+ * Clean, Single-Pass Audiophile DSP Engine (session 0 only).
+ *
+ * Root causes fixed vs v1.1.0/v1.2.0:
+ * 1. Single-pass session 0 ONLY — never attaches duplicate effects to both per-app sessions
+ *    and session 0 (which doubled every gain/EQ stage in series and caused severe clipping).
+ * 2. Clean +18.0 dB max LoudnessEnhancer gain with 0 dB input preamp (zero front-end clipping).
+ * 3. True brickwall Clear Sound Guard (PostEQ -> 10:1 Limiter at -1.5 dBFS, 1ms attack / 60ms release)
+ *    ALWAYS active whenever Osai is enabled — catches every peak before 0 dBFS static/crackling.
+ * 4. Zero mid-song effect teardowns or playback-callback glitches ("break agudhu").
+ * 5. Still avoids Samsung NXP BassBoost (-6 dB pad) by using smooth float low-end PostEQ weighting.
+ */
 class AudioEngineService : Service() {
 
     companion object {
-        private const val TAG = "AuralisEngine"
+        private const val TAG = "OsaiEngine"
         private const val CHANNEL_ID = "auralis_dsp_channel"
         private const val NOTIF_ID = 1001
 
@@ -51,13 +57,12 @@ class AudioEngineService : Service() {
         const val ACTION_REBIND_ROUTE = "com.speedyzyzz.auralis.REBIND_ROUTE"
         const val EXTRA_SESSION_ID = "extra_session_id"
 
-        // Smooth ramping inspired by cadence splicer.rs (80ms = 16 steps x 5ms)
+        // Smooth 80ms cosine parameter ramping (16 steps x 5ms) — zero clicks/pops
         private const val RAMP_STEPS = 16
         private const val RAMP_STEP_MS = 5L
 
-        // Un-choked Gym Turbo ceiling: 0..200% maps to 0..3600 mB (+36.0 dB)
-        // Plus up to +6.0 dB floating-point preamp in DynamicsProcessing!
-        private const val MAX_BOOST_MB = 3600f
+        // Clean audiophile headroom ceiling: 0..200% maps smoothly to 0..1800 mB (+18.0 dB)
+        private const val MAX_BOOST_MB = 1800f
 
         private fun startServiceCompat(context: Context, intent: Intent) {
             try {
@@ -83,18 +88,15 @@ class AudioEngineService : Service() {
             })
         }
 
-        fun attachSession(context: Context, sessionId: Int) {
-            startServiceCompat(context, Intent(context, AudioEngineService::class.java).apply {
-                action = ACTION_ATTACH_SESSION
-                putExtra(EXTRA_SESSION_ID, sessionId)
-            })
+        fun attachSession(context: Context, @Suppress("UNUSED_PARAMETER") sessionId: Int) {
+            // Single-pass session 0 handles all apps cleanly without double-processing.
+            if (AudioStateStore.state.value.isEnabled) {
+                sync(context)
+            }
         }
 
-        fun detachSession(context: Context, sessionId: Int) {
-            startServiceCompat(context, Intent(context, AudioEngineService::class.java).apply {
-                action = ACTION_DETACH_SESSION
-                putExtra(EXTRA_SESSION_ID, sessionId)
-            })
+        fun detachSession(@Suppress("UNUSED_PARAMETER") context: Context, @Suppress("UNUSED_PARAMETER") sessionId: Int) {
+            // No-op in single-pass session 0 mode
         }
 
         fun rebindUsbOrHeadset(context: Context) {
@@ -104,175 +106,14 @@ class AudioEngineService : Service() {
         }
     }
 
-    /**
-     * Per-session DSP chain.
-     * IMPORTANT FIX: We NEVER attach NXP BassBoost here because Samsung's NXP wrapper
-     * steals -6 dB of volume whenever enabled! Instead, Bass Boost is synthesized cleanly
-     * inside 32-bit float PreEQ sub-bass bands (31Hz, 62Hz, 125Hz) with ZERO volume loss,
-     * and DynamicsProcessing's limiter never chokes LoudnessEnhancer's built-in adaptive DRC!
-     */
-    private inner class DspNode(val sessionId: Int) {
-        var loudness: LoudnessEnhancer? = null
-        var dp: DynamicsProcessing? = null
-        var virtualizer: Virtualizer? = null
-
-        init {
-            try {
-                // High priority (100) so we win control over stock passive equalizers
-                loudness = LoudnessEnhancer(sessionId).apply {
-                    setTargetGain(0)
-                    enabled = true
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "LoudnessEnhancer($sessionId) warn: ${e.message}")
-            }
-
-            try {
-                // PreEQ ON (10 bands), MBC OFF, PostEQ OFF, Limiter OFF (LoudnessEnhancer's C++ DRC
-                // already prevents digital overflow at 0 dBFS without ducking/crushing boost!).
-                // When Clear Sound Guard is ON, we only enable gentle peak protection at -0.1 dBFS
-                // with positive makeup postGain so loudness is NEVER reduced.
-                val cfg = DynamicsProcessing.Config.Builder(
-                    DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-                    2,
-                    true, 10,  // 10-band PreEQ in 32-bit float
-                    false, 0,
-                    false, 0,
-                    true       // Ultra-transparent 0 dBFS safety guard
-                ).build()
-
-                dp = DynamicsProcessing(100, sessionId, cfg).apply {
-                    val eq = DynamicsProcessing.Eq(true, true, 10)
-                    for (i in 0 until 10) {
-                        eq.setBand(i, DynamicsProcessing.EqBand(true, SoundPresets.FREQUENCIES_HZ[i], 0f))
-                    }
-                    setPreEqAllChannelsTo(eq)
-                    setInputGainAllChannelsTo(0f)
-
-                    val limiter = DynamicsProcessing.Limiter(
-                        true,
-                        false,  // Only engages gently when needed, never chokes boost
-                        0,
-                        0.5f,   // 0.5ms fast transient catch
-                        25.0f,  // 25ms fast recovery (zero vocal pumping/ducking!)
-                        4.0f,   // Smooth musical ratio
-                        -0.1f,  // Full 0 dBFS headroom (was -1.5/-4.0 dB which choked volume!)
-                        0.0f
-                    )
-                    setLimiterAllChannelsTo(limiter)
-                    enabled = true
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "DynamicsProcessing($sessionId) warn: ${e.message}")
-            }
-        }
-
-        fun setEnabled(enable: Boolean) {
-            try { loudness?.enabled = enable } catch (_: Exception) {}
-            try { dp?.enabled = enable } catch (_: Exception) {}
-            if (!enable) {
-                releaseVirtualizer()
-            }
-        }
-
-        fun apply(
-            boostPercent: Float,
-            bassPercent: Float,
-            spatialPercent: Float,
-            bandsDb: FloatArray,
-            guardEnabled: Boolean
-        ) {
-            // 1. Synthesize pure zero-loss Bass Boost into 31Hz, 62Hz, 125Hz float bands!
-            // Up to +9.5 dB @ 31Hz, +8.0 dB @ 62Hz, +4.5 dB @ 125Hz — hits harder than NXP with 0 dB loss!
-            val bassFactor = (bassPercent / 100f).coerceIn(0f, 1f)
-            val sub31 = bassFactor * 9.5f
-            val sub62 = bassFactor * 8.0f
-            val low125 = bassFactor * 4.5f
-
-            // 2. Virtualizer: ONLY instantiate when spatialPercent > 5% so NXP never pads -6 dB!
-            // When spatial IS active, we add +550 mB (+5.5 dB) automatic makeup gain to cancel NXP pad!
-            var spatialMakeupMb = 0f
-            if (spatialPercent > 5f) {
-                if (virtualizer == null) {
-                    try {
-                        virtualizer = Virtualizer(50, sessionId).apply { enabled = true }
-                    } catch (_: Exception) {}
-                }
-                try {
-                    val strength = ((spatialPercent / 100f) * 1000f).roundToInt().coerceIn(0, 1000).toShort()
-                    virtualizer?.takeIf { it.strengthSupported }?.setStrength(strength)
-                    virtualizer?.enabled = true
-                    spatialMakeupMb = 550f * (spatialPercent / 100f)
-                } catch (_: Exception) {}
-            } else {
-                releaseVirtualizer()
-            }
-
-            // 3. Master LoudnessEnhancer Gain (0..3600 mB + spatial makeup)
-            try {
-                val baseMb = (boostPercent / 200f) * MAX_BOOST_MB
-                val totalMb = (baseMb + spatialMakeupMb).roundToInt().coerceIn(0, 4200)
-                loudness?.setTargetGain(totalMb)
-            } catch (_: Exception) {}
-
-            // 4. DynamicsProcessing 10-Band PreEQ + Clean Float Preamp + Non-Choking Guard
-            try {
-                dp?.let { engine ->
-                    // Extra clean float preamp (+0 to +6.0 dB) so quiet USB-C DAC tracks enter DRC hot!
-                    val preampDb = ((boostPercent / 200f) * 6.0f).coerceIn(0f, 6.0f)
-                    engine.setInputGainAllChannelsTo(preampDb)
-
-                    for (i in 0 until 10) {
-                        val extraBass = when (i) {
-                            0 -> sub31
-                            1 -> sub62
-                            2 -> low125
-                            else -> 0f
-                        }
-                        val totalBandDb = (bandsDb[i] + extraBass).coerceIn(-12f, 15f)
-                        val band = DynamicsProcessing.EqBand(true, SoundPresets.FREQUENCIES_HZ[i], totalBandDb)
-                        engine.setPreEqBandAllChannelsTo(i, band)
-                    }
-
-                    val limiter = DynamicsProcessing.Limiter(
-                        true,
-                        guardEnabled && boostPercent > 5f,
-                        0,
-                        0.5f,
-                        25.0f,
-                        4.0f,
-                        -0.1f, // Never steal headroom below 0 dBFS!
-                        0.0f
-                    )
-                    engine.setLimiterAllChannelsTo(limiter)
-                }
-            } catch (_: Exception) {}
-        }
-
-        private fun releaseVirtualizer() {
-            try {
-                virtualizer?.enabled = false
-                virtualizer?.release()
-            } catch (_: Exception) {}
-            virtualizer = null
-        }
-
-        fun release() {
-            try { loudness?.enabled = false; loudness?.release() } catch (_: Exception) {}
-            try { dp?.enabled = false; dp?.release() } catch (_: Exception) {}
-            releaseVirtualizer()
-            loudness = null
-            dp = null
-        }
-    }
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var rampJob: Job? = null
-    private var rebindJob: Job? = null
 
-    // Session 0 (global fallback) + Per-app sessions (Apple Music, Spotify, YouTube Music, etc.)
-    private val nodes = ConcurrentHashMap<Int, DspNode>()
+    private var loudnessEnhancer: LoudnessEnhancer? = null
+    private var dynamicsProcessing: DynamicsProcessing? = null
+    private var virtualizer: Virtualizer? = null
 
+    // Track current applied DSP state for smooth cosine interpolation
     private var appliedBoost = 0f
     private var appliedBass = 0f
     private var appliedSpatial = 0f
@@ -281,43 +122,13 @@ class AudioEngineService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private lateinit var audioManager: AudioManager
 
-    private val runtimeSessionReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            val action = intent?.action ?: return
-            when (action) {
-                AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION -> {
-                    val sid = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0)
-                    if (sid > 0) ensureSessionNode(sid)
-                }
-                AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION -> {
-                    val sid = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0)
-                    if (sid > 0) removeSessionNode(sid)
-                }
-                Intent.ACTION_HEADSET_PLUG,
-                UsbManager.ACTION_USB_DEVICE_ATTACHED,
-                AudioManager.ACTION_AUDIO_BECOMING_NOISY -> {
-                    scheduleRouteRebind(triggerAutoEnable = action != AudioManager.ACTION_AUDIO_BECOMING_NOISY)
-                }
-            }
-        }
-    }
-
     private val deviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
-            scheduleRouteRebind(triggerAutoEnable = true)
+            refreshOutputDevice(triggerAutoEnable = true)
         }
 
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
-            scheduleRouteRebind(triggerAutoEnable = false)
-        }
-    }
-
-    private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
-        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
-            // Re-push current gain when a new media player track starts so Samsung HAL never drops gain
-            if (AudioStateStore.state.value.isEnabled) {
-                pushCurrentDspToAllNodes()
-            }
+            refreshOutputDevice(triggerAutoEnable = false)
         }
     }
 
@@ -327,25 +138,8 @@ class AudioEngineService : Service() {
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         createNotificationChannel()
         startForegroundWithNotif()
-
-        // Always attach global output mix (session 0)
-        nodes[0] = DspNode(0)
-
-        val filter = IntentFilter().apply {
-            addAction(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
-            addAction(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
-            addAction(Intent.ACTION_HEADSET_PLUG)
-            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
-            addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(runtimeSessionReceiver, filter, Context.RECEIVER_EXPORTED)
-        } else {
-            registerReceiver(runtimeSessionReceiver, filter)
-        }
-
+        initAudioEffects()
         audioManager.registerAudioDeviceCallback(deviceCallback, null)
-        audioManager.registerAudioPlaybackCallback(playbackCallback, null)
         refreshOutputDevice(triggerAutoEnable = false)
     }
 
@@ -364,16 +158,8 @@ class AudioEngineService : Service() {
                 val next = !AudioStateStore.state.value.isEnabled
                 AudioStateStore.update(this) { it.copy(isEnabled = next) }
             }
-            ACTION_ATTACH_SESSION -> {
-                val sid = intent.getIntExtra(EXTRA_SESSION_ID, 0)
-                if (sid > 0) ensureSessionNode(sid)
-            }
-            ACTION_DETACH_SESSION -> {
-                val sid = intent.getIntExtra(EXTRA_SESSION_ID, 0)
-                if (sid > 0) removeSessionNode(sid)
-            }
             ACTION_REBIND_ROUTE -> {
-                scheduleRouteRebind(triggerAutoEnable = true)
+                refreshOutputDevice(triggerAutoEnable = true)
             }
         }
 
@@ -385,92 +171,148 @@ class AudioEngineService : Service() {
         return START_STICKY
     }
 
-    private fun updateWakeLock(active: Boolean) {
+    private fun initAudioEffects() {
+        val sessionId = 0 // Single clean global output mix (zero double-processing!)
+
         try {
-            if (active) {
-                if (wakeLock == null) {
-                    val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-                    wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Osai:GymAudioGuard").apply {
-                        setReferenceCounted(false)
-                    }
-                }
-                if (wakeLock?.isHeld == false) {
-                    wakeLock?.acquire()
-                }
-            } else {
-                if (wakeLock?.isHeld == true) {
-                    wakeLock?.release()
-                }
+            loudnessEnhancer = LoudnessEnhancer(sessionId).apply {
+                setTargetGain(0)
+                enabled = false
             }
         } catch (e: Exception) {
-            Log.w(TAG, "WakeLock warn: ${e.message}")
+            Log.w(TAG, "LoudnessEnhancer init warning: ${e.message}")
         }
-    }
 
-    private fun ensureSessionNode(sessionId: Int) {
-        if (sessionId <= 0) return
-        val node = nodes.getOrPut(sessionId) { DspNode(sessionId) }
-        val st = AudioStateStore.state.value
-        node.setEnabled(st.isEnabled)
-        if (st.isEnabled) {
-            node.apply(appliedBoost, appliedBass, appliedSpatial, appliedBands, st.limiterEnabled)
-        }
-    }
+        try {
+            // 10-band PostEQ -> Always-On Brickwall Limiter (Clear Sound Guard)
+            // Exact clean architecture from v1.0 that never crackles or breaks up.
+            val cfg = DynamicsProcessing.Config.Builder(
+                DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                2,
+                false, 0, // PreEQ off
+                false, 0, // MBC off (clean low latency)
+                true, 10, // 10-band PostEQ on
+                true      // True Brickwall Clear Sound Guard Limiter ON
+            ).build()
 
-    private fun removeSessionNode(sessionId: Int) {
-        if (sessionId <= 0) return
-        nodes.remove(sessionId)?.release()
-    }
+            dynamicsProcessing = DynamicsProcessing(0, sessionId, cfg).apply {
+                setInputGainAllChannelsTo(0f) // Zero front-end overdrive!
 
-    /**
-     * Crucial Samsung USB-C fix: when USB-C earphones are plugged in, Samsung creates a new
-     * USB Audio HAL thread. Rebuilding the DSP nodes after 250ms & 800ms ensures our +36 dB
-     * boost locks onto the live USB-C DAC route even if Osai was already ON!
-     */
-    private fun scheduleRouteRebind(triggerAutoEnable: Boolean) {
-        refreshOutputDevice(triggerAutoEnable = triggerAutoEnable)
-        rebindJob?.cancel()
-        rebindJob = scope.launch {
-            delay(300L)
-            rebuildAllNodes()
-            refreshOutputDevice(triggerAutoEnable = false)
-            delay(600L)
-            pushCurrentDspToAllNodes()
-        }
-    }
+                val eq = DynamicsProcessing.Eq(true, true, 10)
+                for (i in 0 until 10) {
+                    eq.setBand(i, DynamicsProcessing.EqBand(true, SoundPresets.FREQUENCIES_HZ[i], 0f))
+                }
+                setPostEqAllChannelsTo(eq)
 
-    private fun rebuildAllNodes() {
-        val activeIds = nodes.keys.toSet().ifEmpty { setOf(0) }
-        nodes.values.forEach { it.release() }
-        nodes.clear()
-        for (sid in activeIds) {
-            nodes[sid] = DspNode(sid)
-        }
-        if (!nodes.containsKey(0)) {
-            nodes[0] = DspNode(0)
-        }
-        pushCurrentDspToAllNodes()
-    }
-
-    private fun pushCurrentDspToAllNodes() {
-        val st = AudioStateStore.state.value
-        nodes.values.forEach { node ->
-            node.setEnabled(st.isEnabled)
-            if (st.isEnabled) {
-                node.apply(
-                    boostPercent = st.boostPercent,
-                    bassPercent = st.bassPercent,
-                    spatialPercent = st.spatialPercent,
-                    bandsDb = st.bandsDb.toFloatArray(),
-                    guardEnabled = st.limiterEnabled
+                val limiter = DynamicsProcessing.Limiter(
+                    true,
+                    true,   // Always active when DynamicsProcessing is enabled
+                    0,
+                    1.0f,   // 1ms fast transient catch
+                    60.0f,  // 60ms smooth musical release (zero pumping/crackling)
+                    10.0f,  // 10:1 brickwall anti-clip ratio
+                    -1.5f,  // -1.5 dBFS safe ceiling before 0 dBFS clipping
+                    0.0f
                 )
+                setLimiterAllChannelsTo(limiter)
+                enabled = false
             }
+        } catch (e: Exception) {
+            Log.w(TAG, "DynamicsProcessing init warning: ${e.message}")
         }
+    }
+
+    private fun setEffectsEnabled(enable: Boolean) {
+        try { loudnessEnhancer?.enabled = enable } catch (_: Exception) {}
+        try { dynamicsProcessing?.enabled = enable } catch (_: Exception) {}
+        if (!enable) {
+            releaseVirtualizer()
+        }
+    }
+
+    private fun applyDspImmediate(
+        boostPercent: Float,
+        bassPercent: Float,
+        spatialPercent: Float,
+        bandsDb: FloatArray,
+        limiterThresholdDb: Float
+    ) {
+        // 1. Clean Master LoudnessEnhancer Gain (0..+18.0 dB)
+        try {
+            val gainMb = ((boostPercent / 200f) * MAX_BOOST_MB).roundToInt().coerceIn(0, 1800)
+            loudnessEnhancer?.setTargetGain(gainMb)
+        } catch (_: Exception) {}
+
+        // 2. Clean 10-Band PostEQ + Gentle Headroom-Safe Bass Weight + Always-On Brickwall Limiter
+        // Avoids Samsung's NXP BassBoost (-6 dB pad) while clamping peaks to prevent digital clipping.
+        val bassFactor = (bassPercent / 100f).coerceIn(0f, 1f)
+        val extraSub31 = bassFactor * 4.5f
+        val extraSub62 = bassFactor * 4.0f
+        val extraLow125 = bassFactor * 2.0f
+
+        try {
+            dynamicsProcessing?.let { dp ->
+                dp.setInputGainAllChannelsTo(0f)
+
+                for (i in 0 until 10) {
+                    val bassLift = when (i) {
+                        0 -> extraSub31
+                        1 -> extraSub62
+                        2 -> extraLow125
+                        else -> 0f
+                    }
+                    // Clamp to -12..+10 dB so EQ + Bass never overdrives the DAC into static
+                    val totalDb = (bandsDb[i] + bassLift).coerceIn(-12f, 10f)
+                    dp.setPostEqBandAllChannelsTo(
+                        i,
+                        DynamicsProcessing.EqBand(true, SoundPresets.FREQUENCIES_HZ[i], totalDb)
+                    )
+                }
+
+                // Clear Sound Guard is ALWAYS ON with a real brickwall anti-clip ceiling (-1.5..-4.0 dBFS)
+                val safeCeiling = limiterThresholdDb.coerceIn(-4.5f, -1.5f)
+                val limiter = DynamicsProcessing.Limiter(
+                    true,
+                    true,
+                    0,
+                    1.0f,
+                    60.0f,
+                    10.0f,
+                    safeCeiling,
+                    0.0f
+                )
+                dp.setLimiterAllChannelsTo(limiter)
+            }
+        } catch (_: Exception) {}
+
+        // 3. Virtualizer: ONLY instantiate when spatialPercent > 5% (prevents NXP pad when off)
+        if (spatialPercent > 5f) {
+            if (virtualizer == null) {
+                try {
+                    virtualizer = Virtualizer(0, 0).apply { enabled = true }
+                } catch (_: Exception) {}
+            }
+            try {
+                val strength = ((spatialPercent / 100f) * 1000f).roundToInt().coerceIn(0, 1000).toShort()
+                virtualizer?.takeIf { it.strengthSupported }?.setStrength(strength)
+                virtualizer?.enabled = true
+            } catch (_: Exception) {}
+        } else {
+            releaseVirtualizer()
+        }
+    }
+
+    private fun releaseVirtualizer() {
+        try {
+            virtualizer?.enabled = false
+            virtualizer?.release()
+        } catch (_: Exception) {}
+        virtualizer = null
     }
 
     private fun rampToState(target: AudioUiState) {
-        if (!nodes.containsKey(0)) {
-            nodes[0] = DspNode(0)
+        if (loudnessEnhancer == null && dynamicsProcessing == null) {
+            initAudioEffects()
         }
 
         val targetBoost = if (target.isEnabled) target.boostPercent else 0f
@@ -488,7 +330,7 @@ class AudioEngineService : Service() {
             AudioStateStore.updateTransient { it.copy(isRamping = true) }
             try {
                 if (target.isEnabled) {
-                    nodes.values.forEach { it.setEnabled(true) }
+                    setEffectsEnabled(true)
                 }
 
                 for (step in 1..RAMP_STEPS) {
@@ -503,21 +345,13 @@ class AudioEngineService : Service() {
                         startBands[i] + (targetBands[i] - startBands[i]) * f
                     }
 
-                    // If we have active per-app media sessions (e.g. Apple Music session 5681),
-                    // apply full boost on per-app sessions AND on session 0 ONLY when no per-app
-                    // session is registered, preventing double-compression while guaranteeing 100% coverage!
-                    // Wait: on Samsung One UI, session 0 and per-app sessions can run on separate threads
-                    // (e.g. YouTube vs Apple Music), and LoudnessEnhancer's 0 dBFS ceiling safely clamps
-                    // any overlap, so applying to all nodes ensures ZERO missed apps!
-                    nodes.values.forEach { node ->
-                        node.apply(
-                            boostPercent = curBoost,
-                            bassPercent = curBass,
-                            spatialPercent = curSpatial,
-                            bandsDb = curBands,
-                            guardEnabled = target.limiterEnabled
-                        )
-                    }
+                    applyDspImmediate(
+                        boostPercent = curBoost,
+                        bassPercent = curBass,
+                        spatialPercent = curSpatial,
+                        bandsDb = curBands,
+                        limiterThresholdDb = target.limiterThresholdDb
+                    )
 
                     appliedBoost = curBoost
                     appliedBass = curBass
@@ -528,11 +362,33 @@ class AudioEngineService : Service() {
                 }
 
                 if (!target.isEnabled) {
-                    nodes.values.forEach { it.setEnabled(false) }
+                    setEffectsEnabled(false)
                 }
             } finally {
                 AudioStateStore.updateTransient { it.copy(isRamping = false) }
             }
+        }
+    }
+
+    private fun updateWakeLock(active: Boolean) {
+        try {
+            if (active) {
+                if (wakeLock == null) {
+                    val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                    wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Osai:AudioGuard").apply {
+                        setReferenceCounted(false)
+                    }
+                }
+                if (wakeLock?.isHeld == false) {
+                    wakeLock?.acquire()
+                }
+            } else {
+                if (wakeLock?.isHeld == true) {
+                    wakeLock?.release()
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "WakeLock warn: ${e.message}")
         }
     }
 
@@ -564,20 +420,18 @@ class AudioEngineService : Service() {
             it.copy(outputDeviceLabel = label, isWiredConnected = wired)
         }
 
-        if (triggerAutoEnable && wired && cur.autoWiredProfile) {
-            if (!cur.isEnabled) {
-                val earpods = SoundPresets.byId("earpods")
-                AudioStateStore.update(this) {
-                    it.copy(
-                        isEnabled = true,
-                        activePresetId = earpods.id,
-                        activePresetIds = setOf(earpods.id),
-                        bassPercent = earpods.bassPercent,
-                        spatialPercent = earpods.spatialPercent,
-                        bandsDb = earpods.bandsDb,
-                        limiterThresholdDb = earpods.limiterThresholdDb
-                    )
-                }
+        if (triggerAutoEnable && wired && cur.autoWiredProfile && !cur.isEnabled) {
+            val earpods = SoundPresets.byId("earpods")
+            AudioStateStore.update(this) {
+                it.copy(
+                    isEnabled = true,
+                    activePresetId = earpods.id,
+                    activePresetIds = setOf(earpods.id),
+                    bassPercent = earpods.bassPercent,
+                    spatialPercent = earpods.spatialPercent,
+                    bandsDb = earpods.bandsDb,
+                    limiterThresholdDb = earpods.limiterThresholdDb
+                )
             }
             updateWakeLock(true)
             startForegroundWithNotif()
@@ -652,14 +506,14 @@ class AudioEngineService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         updateWakeLock(false)
-        try { unregisterReceiver(runtimeSessionReceiver) } catch (_: Exception) {}
         try { audioManager.unregisterAudioDeviceCallback(deviceCallback) } catch (_: Exception) {}
-        try { audioManager.unregisterAudioPlaybackCallback(playbackCallback) } catch (_: Exception) {}
         rampJob?.cancel()
-        rebindJob?.cancel()
         scope.cancel()
-        nodes.values.forEach { it.release() }
-        nodes.clear()
+        try { loudnessEnhancer?.enabled = false; loudnessEnhancer?.release() } catch (_: Exception) {}
+        try { dynamicsProcessing?.enabled = false; dynamicsProcessing?.release() } catch (_: Exception) {}
+        releaseVirtualizer()
+        loudnessEnhancer = null
+        dynamicsProcessing = null
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

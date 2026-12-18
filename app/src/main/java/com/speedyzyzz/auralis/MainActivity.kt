@@ -312,7 +312,7 @@ fun MonumentOsaiMobileApp() {
     val activePresets = remember(state.activePresetIds) {
         SoundPresets.ALL.filter { state.activePresetIds.contains(it.id) }
     }
-    val gainDb = (state.boostPercent / 200f) * 36.0f
+    val gainDb = (state.boostPercent / 200f) * 18.0f
 
     Box(
         modifier = Modifier
